@@ -269,13 +269,12 @@ class _ConnectionConfigurationScreenState
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
-                  child:
-                      _isLoading
-                          ? const CircularProgressIndicator()
-                          : const Text(
-                            'Save Configuration',
-                            style: TextStyle(fontSize: 16),
-                          ),
+                  child: _isLoading
+                      ? const CircularProgressIndicator()
+                      : const Text(
+                          'Save Configuration',
+                          style: TextStyle(fontSize: 16),
+                        ),
                 ),
               ],
             ),
@@ -318,6 +317,16 @@ class _MotorDashboardState extends State<MotorDashboard> {
   bool hasWarning = false; // Whether there's an active warning
   bool isConfigured = false; // Whether connection is configured
 
+  // Appliance states
+  bool isBulbOn = false;
+  bool isFanOn = false;
+  bool isTvOn = false;
+  bool isAcOn = false;
+  bool isSocketOn = false;
+  bool isSwitch1On = false;
+  bool isSwitch2On = false;
+  bool isSwitch3On = false;
+
   // Configurable MQTT settings
   String brokerAddress = '';
   int brokerPort = 8883;
@@ -334,6 +343,16 @@ class _MotorDashboardState extends State<MotorDashboard> {
   String voltageTopic = '';
   String deviceConnectionTopic = '';
   String warningTopic = '';
+
+  // Appliance topics
+  String bulbTopic = '';
+  String fanTopic = '';
+  String tvTopic = '';
+  String acTopic = '';
+  String socketTopic = '';
+  String switch1Topic = '';
+  String switch2Topic = '';
+  String switch3Topic = '';
 
   // Listener for subscription updates
   StreamSubscription? subscription;
@@ -375,6 +394,16 @@ class _MotorDashboardState extends State<MotorDashboard> {
         voltageTopic = '$deviceId/motor/voltage';
         deviceConnectionTopic = '$deviceId/motor/dev_connection';
         warningTopic = '$deviceId/motor/warning';
+
+        // Set up appliance topics
+        bulbTopic = '$deviceId/bulb';
+        fanTopic = '$deviceId/fan';
+        tvTopic = '$deviceId/tv';
+        acTopic = '$deviceId/ac';
+        socketTopic = '$deviceId/socket';
+        switch1Topic = '$deviceId/switch_1';
+        switch2Topic = '$deviceId/switch_2';
+        switch3Topic = '$deviceId/switch_3';
       }
     });
 
@@ -493,6 +522,16 @@ class _MotorDashboardState extends State<MotorDashboard> {
     client!.subscribe(deviceConnectionTopic, MqttQos.atLeastOnce);
     client!.subscribe(warningTopic, MqttQos.atLeastOnce);
 
+    // Subscribe to appliance topics
+    client!.subscribe(bulbTopic, MqttQos.atLeastOnce);
+    client!.subscribe(fanTopic, MqttQos.atLeastOnce);
+    client!.subscribe(tvTopic, MqttQos.atLeastOnce);
+    client!.subscribe(acTopic, MqttQos.atLeastOnce);
+    client!.subscribe(socketTopic, MqttQos.atLeastOnce);
+    client!.subscribe(switch1Topic, MqttQos.atLeastOnce);
+    client!.subscribe(switch2Topic, MqttQos.atLeastOnce);
+    client!.subscribe(switch3Topic, MqttQos.atLeastOnce);
+
     // Create a single listener for all updates
     subscription = client!.updates!.listen((
       List<MqttReceivedMessage<MqttMessage>> c,
@@ -517,6 +556,38 @@ class _MotorDashboardState extends State<MotorDashboard> {
       } else if (c[0].topic == deviceConnectionTopic) {
         setState(() {
           isDeviceConnected = payload.toLowerCase() == 'connected';
+        });
+      } else if (c[0].topic == bulbTopic) {
+        setState(() {
+          isBulbOn = payload.toUpperCase() == 'ON';
+        });
+      } else if (c[0].topic == fanTopic) {
+        setState(() {
+          isFanOn = payload.toUpperCase() == 'ON';
+        });
+      } else if (c[0].topic == tvTopic) {
+        setState(() {
+          isTvOn = payload.toUpperCase() == 'ON';
+        });
+      } else if (c[0].topic == acTopic) {
+        setState(() {
+          isAcOn = payload.toUpperCase() == 'ON';
+        });
+      } else if (c[0].topic == socketTopic) {
+        setState(() {
+          isSocketOn = payload.toUpperCase() == 'ON';
+        });
+      } else if (c[0].topic == switch1Topic) {
+        setState(() {
+          isSwitch1On = payload.toUpperCase() == 'ON';
+        });
+      } else if (c[0].topic == switch2Topic) {
+        setState(() {
+          isSwitch2On = payload.toUpperCase() == 'ON';
+        });
+      } else if (c[0].topic == switch3Topic) {
+        setState(() {
+          isSwitch3On = payload.toUpperCase() == 'ON';
         });
       } else if (c[0].topic == warningTopic) {
         setState(() {
@@ -573,6 +644,70 @@ class _MotorDashboardState extends State<MotorDashboard> {
         _prepareMqttClient();
       }
     }
+  }
+
+  void _publishApplianceCommand(String topic, bool turnOn) {
+    if (client?.connectionStatus?.state == MqttConnectionState.connected) {
+      final builder = MqttClientPayloadBuilder();
+      builder.addString(turnOn ? 'ON' : 'OFF');
+
+      print('Publishing message "${turnOn ? 'ON' : 'OFF'}" to topic $topic');
+      try {
+        client!.publishMessage(topic, MqttQos.atLeastOnce, builder.payload!);
+      } catch (e) {
+        print('Failed to publish message: $e');
+      }
+    } else {
+      print('Cannot publish - client not connected');
+    }
+  }
+
+  Widget _buildApplianceItem(
+    String label,
+    IconData icon,
+    bool isOn,
+    String topic,
+  ) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 40,
+              color: isOn ? Colors.orange : Colors.grey.shade400,
+            ),
+            const SizedBox(width: 12),
+            Transform.scale(
+              scale: 0.8,
+              child: Switch(
+                value: isOn,
+                onChanged: (value) {
+                  _publishApplianceCommand(topic, value);
+                },
+                activeColor: Colors.green,
+                activeTrackColor: Colors.green.withOpacity(0.5),
+              ),
+            ),
+            Text(
+              isOn ? 'ON' : 'OFF',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: isOn ? Colors.green : Colors.grey,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+        ),
+      ],
+    );
   }
 
   void _startMotor() {
@@ -721,10 +856,9 @@ class _MotorDashboardState extends State<MotorDashboard> {
                                       isConnected
                                           ? Icons.phone_android
                                           : Icons.phone_disabled,
-                                      color:
-                                          isConnected
-                                              ? Colors.green
-                                              : Colors.red,
+                                      color: isConnected
+                                          ? Colors.green
+                                          : Colors.red,
                                       size: 24,
                                     ),
                                     const SizedBox(width: 8),
@@ -746,10 +880,9 @@ class _MotorDashboardState extends State<MotorDashboard> {
                                               : 'Disconnected',
                                           style: TextStyle(
                                             fontSize: 14,
-                                            color:
-                                                isConnected
-                                                    ? Colors.green
-                                                    : Colors.red,
+                                            color: isConnected
+                                                ? Colors.green
+                                                : Colors.red,
                                           ),
                                         ),
                                       ],
@@ -777,10 +910,9 @@ class _MotorDashboardState extends State<MotorDashboard> {
                                       isDeviceConnected
                                           ? Icons.cloud_done
                                           : Icons.cloud_off,
-                                      color:
-                                          isDeviceConnected
-                                              ? Colors.green
-                                              : Colors.red,
+                                      color: isDeviceConnected
+                                          ? Colors.green
+                                          : Colors.red,
                                       size: 24,
                                     ),
                                     const SizedBox(width: 8),
@@ -802,10 +934,9 @@ class _MotorDashboardState extends State<MotorDashboard> {
                                               : 'Disconnected',
                                           style: TextStyle(
                                             fontSize: 14,
-                                            color:
-                                                isDeviceConnected
-                                                    ? Colors.green
-                                                    : Colors.red,
+                                            color: isDeviceConnected
+                                                ? Colors.green
+                                                : Colors.red,
                                           ),
                                         ),
                                       ],
@@ -862,6 +993,117 @@ class _MotorDashboardState extends State<MotorDashboard> {
 
                       if (hasWarning) const SizedBox(height: 16),
 
+                      // HOME APPLIANCES Section
+                      const Padding(
+                        padding: EdgeInsets.only(left: 4.0, bottom: 8.0),
+                        child: Text(
+                          'HOME APPLIANCES',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ),
+                      Card(
+                        elevation: 4,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Column(
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _buildApplianceItem(
+                                      'Bulb',
+                                      Icons.lightbulb,
+                                      isBulbOn,
+                                      bulbTopic,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: _buildApplianceItem(
+                                      'Fan',
+                                      Icons.cyclone,
+                                      isFanOn,
+                                      fanTopic,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 20),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _buildApplianceItem(
+                                      'TV',
+                                      Icons.tv,
+                                      isTvOn,
+                                      tvTopic,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: _buildApplianceItem(
+                                      'AC',
+                                      Icons.ac_unit,
+                                      isAcOn,
+                                      acTopic,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 20),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _buildApplianceItem(
+                                      'Socket',
+                                      Icons.power,
+                                      isSocketOn,
+                                      socketTopic,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: _buildApplianceItem(
+                                      'Switch 1',
+                                      Icons.settings_input_component,
+                                      isSwitch1On,
+                                      switch1Topic,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 20),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _buildApplianceItem(
+                                      'Switch 2',
+                                      Icons.settings_input_component,
+                                      isSwitch2On,
+                                      switch2Topic,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: _buildApplianceItem(
+                                      'Switch 3',
+                                      Icons.settings_input_component,
+                                      isSwitch3On,
+                                      switch3Topic,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+
                       // Motor Status
                       Card(
                         elevation: 4,
@@ -886,10 +1128,9 @@ class _MotorDashboardState extends State<MotorDashboard> {
                                     height: 40,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color:
-                                          isMotorRunning
-                                              ? Colors.green
-                                              : Colors.red,
+                                      color: isMotorRunning
+                                          ? Colors.green
+                                          : Colors.red,
                                     ),
                                   ),
                                   const SizedBox(width: 16),
