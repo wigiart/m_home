@@ -1,6 +1,6 @@
 {
-    "name": "m_home",
-    "short_name": "m_home",
+    "name": "M HOME",
+    "short_name": "M HOME",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

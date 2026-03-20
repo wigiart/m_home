@@ -17,12 +17,12 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'M Control',
+      title: 'M HOME',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
         useMaterial3: true,
       ),
-      home: const MotorDashboard(title: 'M Control'),
+      home: const MotorDashboard(title: 'M HOME'),
       debugShowCheckedModeBanner: false,
     );
   }
@@ -1137,12 +1137,13 @@ class _MotorDashboardState extends State<MotorDashboard> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('About M Control'),
-          content: const Column(
+          title: const Text('About M HOME'),
+          content: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('M Control M²N IoT'),
+              const Icon(Icons.info, size: 64, color: Colors.blue),
+              const SizedBox(height: 16),
+              const Text('M HOME M²N IoT'),
               SizedBox(height: 8),
               Text('Version: 1.0.0'),
               SizedBox(height: 8),
