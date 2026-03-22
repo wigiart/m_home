@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mqtt_client/mqtt_client.dart';
 import 'package:mqtt_client/mqtt_server_client.dart';
-import 'package:syncfusion_flutter_gauges/gauges.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'wifi_provisioning.dart';
 import 'dart:async';
@@ -22,7 +21,7 @@ class MyApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
         useMaterial3: true,
       ),
-      home: const MotorDashboard(title: 'M HOME'),
+      home: const HomeDashboard(title: 'M HOME'),
       debugShowCheckedModeBanner: false,
     );
   }
@@ -285,13 +284,13 @@ class _ConnectionConfigurationScreenState
   }
 }
 
-class MotorDashboard extends StatefulWidget {
-  const MotorDashboard({super.key, required this.title});
+class HomeDashboard extends StatefulWidget {
+  const HomeDashboard({super.key, required this.title});
 
   final String title;
 
   @override
-  State<MotorDashboard> createState() => _MotorDashboardState();
+  State<HomeDashboard> createState() => _HomeDashboardState();
 }
 
 // Connection states for easy identification
@@ -303,13 +302,12 @@ enum MqttCurrentConnectionState {
   ERROR_WHEN_CONNECTING,
 }
 
-class _MotorDashboardState extends State<MotorDashboard> {
+class _HomeDashboardState extends State<HomeDashboard> {
   // MQTT Client
   MqttServerClient? client;
   MqttCurrentConnectionState connectionState = MqttCurrentConnectionState.IDLE;
 
-  // Motor state
-  bool isMotorRunning = false;
+  // Connection state
   bool isConnected = false;
   bool isDeviceConnected = false; // Remote device connection state
   double voltage = 0.0;
@@ -335,11 +333,9 @@ class _MotorDashboardState extends State<MotorDashboard> {
   String deviceId = '';
 
   final String clientId =
-      'flutter_motor_control_${DateTime.now().millisecondsSinceEpoch}';
+      'flutter_home_control_${DateTime.now().millisecondsSinceEpoch}';
 
   // Topics - will be set dynamically based on deviceId
-  String motorCommandTopic = '';
-  String motorStatusTopic = '';
   String voltageTopic = '';
   String deviceConnectionTopic = '';
   String warningTopic = '';
@@ -389,8 +385,6 @@ class _MotorDashboardState extends State<MotorDashboard> {
 
       // Set up topics based on deviceId
       if (deviceId.isNotEmpty) {
-        motorCommandTopic = '$deviceId/motor/command';
-        motorStatusTopic = '$deviceId/motor/status';
         voltageTopic = '$deviceId/motor/voltage';
         deviceConnectionTopic = '$deviceId/motor/dev_connection';
         warningTopic = '$deviceId/motor/warning';
@@ -424,9 +418,6 @@ class _MotorDashboardState extends State<MotorDashboard> {
     if (connectionState == MqttCurrentConnectionState.CONNECTED) {
       // Subscribe to topics
       _setupSubscriptions();
-
-      // Test connection with a ping message
-      _publishCommand('ping');
     }
   }
 
@@ -517,7 +508,6 @@ class _MotorDashboardState extends State<MotorDashboard> {
     print('Setting up subscriptions');
 
     // Subscribe to topics
-    client!.subscribe(motorStatusTopic, MqttQos.atLeastOnce);
     client!.subscribe(voltageTopic, MqttQos.atLeastOnce);
     client!.subscribe(deviceConnectionTopic, MqttQos.atLeastOnce);
     client!.subscribe(warningTopic, MqttQos.atLeastOnce);
@@ -545,11 +535,7 @@ class _MotorDashboardState extends State<MotorDashboard> {
 
       print('Received message on topic ${c[0].topic}: $payload');
 
-      if (c[0].topic == motorStatusTopic) {
-        setState(() {
-          isMotorRunning = payload.toLowerCase() == 'running';
-        });
-      } else if (c[0].topic == voltageTopic) {
+      if (c[0].topic == voltageTopic) {
         setState(() {
           voltage = double.tryParse(payload) ?? 0.0;
         });
@@ -602,48 +588,6 @@ class _MotorDashboardState extends State<MotorDashboard> {
         });
       }
     });
-  }
-
-  void _publishCommand(String command) {
-    if (client?.connectionStatus?.state == MqttConnectionState.connected) {
-      final builder = MqttClientPayloadBuilder();
-
-      // Format the message exactly as "running" or "stopped" for the motor commands
-      if (command == 'start') {
-        builder.addString('running');
-      } else if (command == 'stop') {
-        builder.addString('stopped');
-      } else {
-        builder.addString(command);
-      }
-
-      print(
-        'Publishing message "${builder.payload}" to topic $motorCommandTopic',
-      );
-      try {
-        client!.publishMessage(
-          motorCommandTopic,
-          MqttQos.atLeastOnce, // Use QoS 1 for better compatibility
-          builder.payload!,
-        );
-
-        // No local UI update - wait for the device to send status update
-        // Motor status will only be updated when a message is received on motorStatusTopic
-
-        print('Message published successfully');
-      } catch (e) {
-        print('Failed to publish message: $e');
-      }
-    } else {
-      print(
-        'Cannot publish - client not connected. Connection state: ${client?.connectionStatus?.state}',
-      );
-      // Try to reconnect
-      if (client != null) {
-        _disconnect();
-        _prepareMqttClient();
-      }
-    }
   }
 
   void _publishApplianceCommand(String topic, bool turnOn) {
@@ -708,16 +652,6 @@ class _MotorDashboardState extends State<MotorDashboard> {
         ),
       ],
     );
-  }
-
-  void _startMotor() {
-    print('Start motor button pressed');
-    _publishCommand('start');
-  }
-
-  void _stopMotor() {
-    print('Stop motor button pressed');
-    _publishCommand('stop');
   }
 
   void _onConnected() {
@@ -814,7 +748,7 @@ class _MotorDashboardState extends State<MotorDashboard> {
                           ),
                           const SizedBox(height: 8),
                           const Text(
-                            'Please configure your MQTT connection settings to connect to your motor device.',
+                            'Please configure your MQTT connection settings to connect to your device.',
                             textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 14),
                           ),
@@ -848,7 +782,7 @@ class _MotorDashboardState extends State<MotorDashboard> {
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 12.0,
-                                  horizontal: 10.0,
+                                  horizontal: 8.0,
                                 ),
                                 child: Row(
                                   children: [
@@ -859,33 +793,37 @@ class _MotorDashboardState extends State<MotorDashboard> {
                                       color: isConnected
                                           ? Colors.green
                                           : Colors.red,
-                                      size: 24,
+                                      size: 20,
                                     ),
-                                    const SizedBox(width: 8),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Text(
-                                          'Phone',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.bold,
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Text(
+                                            'Phone',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
                                           ),
-                                        ),
-                                        Text(
-                                          isConnected
-                                              ? 'Connected'
-                                              : 'Disconnected',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: isConnected
-                                                ? Colors.green
-                                                : Colors.red,
+                                          Text(
+                                            isConnected
+                                                ? 'Connected'
+                                                : 'Disconnected',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: isConnected
+                                                  ? Colors.green
+                                                  : Colors.red,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -893,16 +831,16 @@ class _MotorDashboardState extends State<MotorDashboard> {
                             ),
                           ),
 
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 4),
 
-                          // Motor Connection Status (renamed from Device)
+                          // Device Connection Status
                           Expanded(
                             child: Card(
                               elevation: 4,
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 12.0,
-                                  horizontal: 10.0,
+                                  horizontal: 8.0,
                                 ),
                                 child: Row(
                                   children: [
@@ -913,33 +851,88 @@ class _MotorDashboardState extends State<MotorDashboard> {
                                       color: isDeviceConnected
                                           ? Colors.green
                                           : Colors.red,
-                                      size: 24,
+                                      size: 20,
                                     ),
-                                    const SizedBox(width: 8),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Text(
-                                          'Motor',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.bold,
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Text(
+                                            'Device',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
                                           ),
-                                        ),
-                                        Text(
-                                          isDeviceConnected
-                                              ? 'Connected'
-                                              : 'Disconnected',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: isDeviceConnected
-                                                ? Colors.green
-                                                : Colors.red,
+                                          Text(
+                                            isDeviceConnected
+                                                ? 'Connected'
+                                                : 'Disconnected',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: isDeviceConnected
+                                                  ? Colors.green
+                                                  : Colors.red,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(width: 4),
+
+                          // Voltage Status
+                          Expanded(
+                            child: Card(
+                              elevation: 4,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12.0,
+                                  horizontal: 8.0,
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.bolt,
+                                      color: Colors.orange,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Text(
+                                            'Voltage',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          Text(
+                                            '${voltage.toStringAsFixed(1)} V',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.blue,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -1103,202 +1096,6 @@ class _MotorDashboardState extends State<MotorDashboard> {
                       ),
 
                       const SizedBox(height: 16),
-
-                      // Motor Status
-                      Card(
-                        elevation: 4,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Motor Status',
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: isMotorRunning
-                                          ? Colors.green
-                                          : Colors.red,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  Text(
-                                    isMotorRunning ? 'Running' : 'Stopped',
-                                    style: const TextStyle(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      // Voltage Gauge - Improved layout
-                      Card(
-                        elevation: 4,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Voltage Level',
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Center(
-                                child: SizedBox(
-                                  height: 120,
-                                  width: 180,
-                                  child: SfRadialGauge(
-                                    axes: <RadialAxis>[
-                                      RadialAxis(
-                                        minimum: 0,
-                                        maximum: 500,
-                                        labelOffset: 5,
-                                        tickOffset: 5,
-                                        minorTicksPerInterval: 5,
-                                        interval: 100,
-                                        radiusFactor: 0.9,
-                                        showFirstLabel: false,
-                                        axisLabelStyle: const GaugeTextStyle(
-                                          fontSize: 10,
-                                        ),
-                                        majorTickStyle: const MajorTickStyle(
-                                          length: 6,
-                                          thickness: 1.5,
-                                        ),
-                                        minorTickStyle: const MinorTickStyle(
-                                          length: 3,
-                                          thickness: 1,
-                                        ),
-                                        ranges: <GaugeRange>[
-                                          GaugeRange(
-                                            startValue: 0,
-                                            endValue: 200,
-                                            color: Colors.green,
-                                            startWidth: 10,
-                                            endWidth: 10,
-                                          ),
-                                          GaugeRange(
-                                            startValue: 200,
-                                            endValue: 400,
-                                            color: Colors.orange,
-                                            startWidth: 10,
-                                            endWidth: 10,
-                                          ),
-                                          GaugeRange(
-                                            startValue: 400,
-                                            endValue: 500,
-                                            color: Colors.red,
-                                            startWidth: 10,
-                                            endWidth: 10,
-                                          ),
-                                        ],
-                                        pointers: <GaugePointer>[
-                                          NeedlePointer(
-                                            value: voltage,
-                                            enableAnimation: true,
-                                            needleLength: 0.7,
-                                            needleStartWidth: 1,
-                                            needleEndWidth: 5,
-                                            knobStyle: const KnobStyle(
-                                              knobRadius: 8,
-                                              sizeUnit:
-                                                  GaugeSizeUnit.logicalPixel,
-                                            ),
-                                          ),
-                                        ],
-                                        annotations: <GaugeAnnotation>[
-                                          GaugeAnnotation(
-                                            widget: Text(
-                                              '${voltage.toStringAsFixed(1)} V',
-                                              style: const TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                            angle: 90,
-                                            positionFactor: 0.7,
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      // Control Buttons
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 20.0),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            // Start Button
-                            ElevatedButton(
-                              onPressed: isConnected ? _startMotor : null,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.red,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 40,
-                                  vertical: 16,
-                                ),
-                              ),
-                              child: const Text(
-                                'START',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-
-                            // Stop Button
-                            ElevatedButton(
-                              onPressed: isConnected ? _stopMotor : null,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.grey,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 40,
-                                  vertical: 16,
-                                ),
-                              ),
-                              child: const Text(
-                                'STOP',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                     ],
                   ),
               ],
@@ -1389,7 +1186,7 @@ class _MotorDashboardState extends State<MotorDashboard> {
               Text('Version: 1.0.0'),
               SizedBox(height: 8),
               Text(
-                'A Flutter application for controlling motors via MQTT protocol.',
+                'A Flutter application for home appliance control via MQTT protocol.',
               ),
             ],
           ),
@@ -1422,7 +1219,6 @@ class _MotorDashboardState extends State<MotorDashboard> {
                 'Client Connected: ${client?.connectionStatus?.state == MqttConnectionState.connected}',
               ),
               Text('Remote Device Connected: $isDeviceConnected'),
-              Text('Motor Status: ${isMotorRunning ? "Running" : "Stopped"}'),
               Text('Has Warning: $hasWarning'),
               if (hasWarning) Text('Warning Message: $warningMessage'),
               Text('Broker Address: $brokerAddress'),
@@ -1435,14 +1231,6 @@ class _MotorDashboardState extends State<MotorDashboard> {
                   _prepareMqttClient();
                 },
                 child: const Text('Reconnect'),
-              ),
-              const SizedBox(height: 10),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  _publishCommand('ping');
-                },
-                child: const Text('Send Test Message'),
               ),
             ],
           ),
