@@ -385,9 +385,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
       // Set up topics based on deviceId
       if (deviceId.isNotEmpty) {
-        voltageTopic = '$deviceId/motor/voltage';
-        deviceConnectionTopic = '$deviceId/motor/dev_connection';
-        warningTopic = '$deviceId/motor/warning';
+        voltageTopic = '$deviceId/home/voltage';
+        deviceConnectionTopic = '$deviceId/home/dev_connection';
+        warningTopic = '$deviceId/home/warning';
 
         // Set up appliance topics
         bulbTopic = '$deviceId/bulb';
@@ -597,7 +597,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
       print('Publishing message "${turnOn ? 'ON' : 'OFF'}" to topic $topic');
       try {
-        client!.publishMessage(topic, MqttQos.atLeastOnce, builder.payload!);
+        client!.publishMessage(
+          topic,
+          MqttQos.atLeastOnce,
+          builder.payload!,
+          retain: true,
+        );
       } catch (e) {
         print('Failed to publish message: $e');
       }
