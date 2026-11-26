@@ -14,10 +14,7 @@ class _WifiProvisioningScreenState extends State<WifiProvisioningScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('WiFi Provisioning'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-      ),
+      appBar: AppBar(title: const Text('WiFi Provisioning')),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
@@ -84,14 +81,13 @@ class _WifiProvisioningScreenState extends State<WifiProvisioningScreen> {
                 // Open Configuration Button
                 ElevatedButton.icon(
                   onPressed: _isLoading ? null : _openDeviceConfiguration,
-                  icon:
-                      _isLoading
-                          ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                          : const Icon(Icons.open_in_browser),
+                  icon: _isLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.open_in_browser),
                   label: Text(
                     _isLoading ? 'Opening...' : 'Open Device Configuration',
                     style: const TextStyle(fontSize: 16),

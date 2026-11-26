@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mqtt_client/mqtt_client.dart';
 import 'package:mqtt_client/mqtt_server_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +11,22 @@ void main() {
   runApp(const MyApp());
 }
 
+/// Central design tokens so the whole dashboard keeps one visual language.
+class _AppPalette {
+  const _AppPalette._();
+
+  static const Color primary = Color(0xFF0B46C4);
+  static const Color primaryDark = Color(0xFF062E86);
+  static const Color primaryLight = Color(0xFF3B82F6);
+  static const Color ink = Color(0xFF0F2A5C);
+  static const Color inkSoft = Color(0xFF5B7396);
+  static const Color background = Color(0xFFF2F7FF);
+  static const Color cardBorder = Color(0xFFE3ECFB);
+  static const Color green = Color(0xFF16A34A);
+  static const Color red = Color(0xFFEF4444);
+  static const Color orange = Color(0xFFF59E0B);
+}
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -18,8 +35,69 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'M HOME',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: _AppPalette.primary,
+          primary: _AppPalette.primary,
+        ),
         useMaterial3: true,
+        scaffoldBackgroundColor: _AppPalette.background,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: _AppPalette.primary,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          centerTitle: false,
+          titleTextStyle: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: _AppPalette.primary,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            textStyle: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: _AppPalette.cardBorder),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: _AppPalette.cardBorder),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(
+              color: _AppPalette.primary,
+              width: 1.6,
+            ),
+          ),
+        ),
+        dialogTheme: DialogThemeData(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+        ),
+        snackBarTheme: SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: _AppPalette.ink,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
       ),
       home: const HomeDashboard(title: 'M HOME'),
       debugShowCheckedModeBanner: false,
@@ -116,10 +194,7 @@ class _ConnectionConfigurationScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Connection Configuration'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-      ),
+      appBar: AppBar(title: const Text('Connection Configuration')),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Form(
@@ -611,52 +686,80 @@ class _HomeDashboardState extends State<HomeDashboard> {
     }
   }
 
-  Widget _buildApplianceItem(
-    String label,
-    IconData icon,
-    bool isOn,
-    String topic,
-  ) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 40,
-              color: isOn ? Colors.orange : Colors.grey.shade400,
-            ),
-            const SizedBox(width: 12),
-            Transform.scale(
-              scale: 0.8,
-              child: Switch(
-                value: isOn,
-                onChanged: (value) {
-                  _publishApplianceCommand(topic, value);
-                },
-                activeColor: Colors.green,
-                activeTrackColor: Colors.green.withOpacity(0.5),
-              ),
-            ),
-            Text(
-              isOn ? 'ON' : 'OFF',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: isOn ? Colors.green : Colors.grey,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-        ),
-      ],
-    );
+  /// Builds the appliance list for the dashboard grid.
+  List<_Appliance> _buildAppliances() {
+    return [
+      _Appliance(
+        'Bulb',
+        Icons.lightbulb_rounded,
+        isBulbOn,
+        (value) => _toggleAppliance(bulbTopic, value, (on) => isBulbOn = on),
+      ),
+      _Appliance(
+        'Fan',
+        Icons.wind_power_rounded,
+        isFanOn,
+        (value) => _toggleAppliance(fanTopic, value, (on) => isFanOn = on),
+      ),
+      _Appliance(
+        'TV',
+        Icons.tv_rounded,
+        isTvOn,
+        (value) => _toggleAppliance(tvTopic, value, (on) => isTvOn = on),
+      ),
+      _Appliance(
+        'AC',
+        Icons.ac_unit_rounded,
+        isAcOn,
+        (value) => _toggleAppliance(acTopic, value, (on) => isAcOn = on),
+      ),
+      _Appliance(
+        'Socket',
+        Icons.electrical_services_rounded,
+        isSocketOn,
+        (value) =>
+            _toggleAppliance(socketTopic, value, (on) => isSocketOn = on),
+      ),
+      _Appliance(
+        'Switch 1',
+        Icons.toggle_on_rounded,
+        isSwitch1On,
+        (value) =>
+            _toggleAppliance(switch1Topic, value, (on) => isSwitch1On = on),
+      ),
+      _Appliance(
+        'Switch 2',
+        Icons.toggle_on_rounded,
+        isSwitch2On,
+        (value) =>
+            _toggleAppliance(switch2Topic, value, (on) => isSwitch2On = on),
+      ),
+      _Appliance(
+        'Switch 3',
+        Icons.toggle_on_rounded,
+        isSwitch3On,
+        (value) =>
+            _toggleAppliance(switch3Topic, value, (on) => isSwitch3On = on),
+      ),
+    ];
+  }
+
+  /// Updates the card immediately (optimistic UI) and publishes the command.
+  void _toggleAppliance(String topic, bool value, void Function(bool) assign) {
+    if (client?.connectionStatus?.state != MqttConnectionState.connected) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Not connected to the broker. Check your settings.'),
+          ),
+        );
+      return;
+    }
+
+    setState(() => assign(value));
+    _publishApplianceCommand(topic, value);
+    HapticFeedback.selectionClick();
   }
 
   void _onConnected() {
@@ -693,419 +796,54 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        leading: IconButton(
-          icon: const Icon(Icons.menu),
-          onPressed: () {
-            _showMenu(context);
-          },
-        ),
-        title: Row(
-          children: [
-            Text(widget.title),
-            const SizedBox(width: 8),
-            const Text(
-              'M²N IoT',
-              style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
-            ),
-          ],
-        ),
-        actions: [
-          // Debug button to show connection status
-          IconButton(
-            icon: const Icon(Icons.bug_report),
-            onPressed: () {
-              _showDebugInfo(context);
-            },
-          ),
-        ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: _AppPalette.background,
+        systemNavigationBarIconBrightness: Brightness.dark,
       ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                // Show configuration prompt if not configured
-                if (!isConfigured)
-                  Card(
-                    elevation: 4,
-                    color: Colors.orange.shade100,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        children: [
-                          const Icon(
-                            Icons.settings,
-                            color: Colors.orange,
-                            size: 48,
+      child: Scaffold(
+        body: Stack(
+          children: [
+            const Positioned.fill(child: _DashboardBackdrop()),
+            Column(
+              children: [
+                _DashboardHeader(
+                  onMenu: () => _showMenu(context),
+                  onSettings: _navigateToConfiguration,
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 30),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        if (!isConfigured)
+                          _SetupCard(onAddDevice: _navigateToConfiguration)
+                        else ...[
+                          _StatusRow(
+                            isConnected: isConnected,
+                            isDeviceConnected: isDeviceConnected,
+                            voltage: voltage,
                           ),
                           const SizedBox(height: 16),
-                          const Text(
-                            'Device Connection Not Configured',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Please configure your MQTT connection settings to connect to your device.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 14),
-                          ),
+                          _HeroBanner(isDeviceConnected: isDeviceConnected),
                           const SizedBox(height: 16),
-                          ElevatedButton.icon(
-                            onPressed: () {
-                              _navigateToConfiguration();
-                            },
-                            icon: const Icon(Icons.add),
-                            label: const Text('Add Device Connection'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.orange,
-                              foregroundColor: Colors.white,
-                            ),
-                          ),
+                          if (hasWarning) ...[
+                            _WarningBanner(message: warningMessage),
+                            const SizedBox(height: 16),
+                          ],
+                          _AppliancesSection(appliances: _buildAppliances()),
                         ],
-                      ),
+                      ],
                     ),
-                  )
-                else
-                  // Main dashboard content when configured
-                  Column(
-                    children: [
-                      // Connection Status Row - Phone and Device connection in horizontal layout
-                      Row(
-                        children: [
-                          // Phone Connection Status
-                          Expanded(
-                            child: Card(
-                              elevation: 4,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12.0,
-                                  horizontal: 8.0,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      isConnected
-                                          ? Icons.phone_android
-                                          : Icons.phone_disabled,
-                                      color: isConnected
-                                          ? Colors.green
-                                          : Colors.red,
-                                      size: 20,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Flexible(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Text(
-                                            'Phone',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          Text(
-                                            isConnected
-                                                ? 'Connected'
-                                                : 'Disconnected',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: isConnected
-                                                  ? Colors.green
-                                                  : Colors.red,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(width: 4),
-
-                          // Device Connection Status
-                          Expanded(
-                            child: Card(
-                              elevation: 4,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12.0,
-                                  horizontal: 8.0,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      isDeviceConnected
-                                          ? Icons.cloud_done
-                                          : Icons.cloud_off,
-                                      color: isDeviceConnected
-                                          ? Colors.green
-                                          : Colors.red,
-                                      size: 20,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Flexible(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Text(
-                                            'Device',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          Text(
-                                            isDeviceConnected
-                                                ? 'Connected'
-                                                : 'Disconnected',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: isDeviceConnected
-                                                  ? Colors.green
-                                                  : Colors.red,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(width: 4),
-
-                          // Voltage Status
-                          Expanded(
-                            child: Card(
-                              elevation: 4,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12.0,
-                                  horizontal: 8.0,
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.bolt,
-                                      color: Colors.orange,
-                                      size: 20,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Flexible(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Text(
-                                            'Voltage',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          Text(
-                                            '${voltage.toStringAsFixed(1)} V',
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.blue,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      // Warning Messages
-                      if (hasWarning)
-                        Card(
-                          elevation: 4,
-                          color: Colors.amber.shade100,
-                          child: Padding(
-                            padding: const EdgeInsets.all(16.0),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.warning_amber_rounded,
-                                  color: Colors.orange,
-                                  size: 30,
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Text(
-                                        'Warning',
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        warningMessage,
-                                        style: const TextStyle(fontSize: 16),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                      if (hasWarning) const SizedBox(height: 16),
-
-                      // HOME APPLIANCES Section
-                      const Padding(
-                        padding: EdgeInsets.only(left: 4.0, bottom: 8.0),
-                        child: Text(
-                          'HOME APPLIANCES',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black87,
-                          ),
-                        ),
-                      ),
-                      Card(
-                        elevation: 4,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Column(
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _buildApplianceItem(
-                                      'Bulb',
-                                      Icons.lightbulb,
-                                      isBulbOn,
-                                      bulbTopic,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _buildApplianceItem(
-                                      'Fan',
-                                      Icons.cyclone,
-                                      isFanOn,
-                                      fanTopic,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 20),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _buildApplianceItem(
-                                      'TV',
-                                      Icons.tv,
-                                      isTvOn,
-                                      tvTopic,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _buildApplianceItem(
-                                      'AC',
-                                      Icons.ac_unit,
-                                      isAcOn,
-                                      acTopic,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 20),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _buildApplianceItem(
-                                      'Socket',
-                                      Icons.power,
-                                      isSocketOn,
-                                      socketTopic,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _buildApplianceItem(
-                                      'Switch 1',
-                                      Icons.settings_input_component,
-                                      isSwitch1On,
-                                      switch1Topic,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 20),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _buildApplianceItem(
-                                      'Switch 2',
-                                      Icons.settings_input_component,
-                                      isSwitch2On,
-                                      switch2Topic,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _buildApplianceItem(
-                                      'Switch 3',
-                                      Icons.settings_input_component,
-                                      isSwitch3On,
-                                      switch3Topic,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 16),
-                    ],
                   ),
+                ),
               ],
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -1114,45 +852,77 @@ class _HomeDashboardState extends State<HomeDashboard> {
   void _showMenu(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.settings),
-                title: const Text('Connection Configuration'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  _navigateToConfiguration();
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.wifi),
-                title: const Text('WiFi Provisioning'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  _navigateToWifiProvisioning();
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.refresh),
-                title: const Text('Refresh Connection'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  _refreshConfiguration();
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.info),
-                title: const Text('About'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  _showAboutDialog(context);
-                },
-              ),
-            ],
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(left: 6, bottom: 12),
+                  child: Text(
+                    'Menu',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: _AppPalette.ink,
+                    ),
+                  ),
+                ),
+                _MenuTile(
+                  icon: Icons.settings_rounded,
+                  title: 'Connection Configuration',
+                  subtitle: 'MQTT broker and device ID',
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _navigateToConfiguration();
+                  },
+                ),
+                _MenuTile(
+                  icon: Icons.wifi_rounded,
+                  title: 'WiFi Provisioning',
+                  subtitle: 'Set up the device network',
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _navigateToWifiProvisioning();
+                  },
+                ),
+                _MenuTile(
+                  icon: Icons.refresh_rounded,
+                  title: 'Refresh Connection',
+                  subtitle: 'Reconnect and reload settings',
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _refreshConfiguration();
+                  },
+                ),
+                _MenuTile(
+                  icon: Icons.bug_report_rounded,
+                  title: 'MQTT Debug Info',
+                  subtitle: 'Inspect the live connection state',
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _showDebugInfo(context);
+                  },
+                ),
+                _MenuTile(
+                  icon: Icons.info_rounded,
+                  title: 'About M HOME',
+                  subtitle: 'Version and app information',
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _showAboutDialog(context);
+                  },
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -1251,4 +1021,1115 @@ class _HomeDashboardState extends State<HomeDashboard> {
       },
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard UI
+// ---------------------------------------------------------------------------
+
+/// Blue header with the M HOME brand, menu and settings actions.
+class _DashboardHeader extends StatelessWidget {
+  const _DashboardHeader({required this.onMenu, required this.onSettings});
+
+  final VoidCallback onMenu;
+  final VoidCallback onSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              _AppPalette.primaryDark,
+              _AppPalette.primary,
+              _AppPalette.primaryLight,
+            ],
+            stops: [0, 0.55, 1],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x330B46C4),
+              blurRadius: 24,
+              offset: Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              top: -80,
+              right: -60,
+              child: Container(
+                width: 230,
+                height: 230,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.07),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 6,
+              right: -30,
+              child: Transform.rotate(
+                angle: -0.28,
+                child: Container(
+                  width: 170,
+                  height: 90,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(60),
+                  ),
+                ),
+              ),
+            ),
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+                child: Row(
+                  children: [
+                    _HeaderIconButton(
+                      icon: Icons.menu_rounded,
+                      tooltip: 'Menu',
+                      onPressed: onMenu,
+                    ),
+                    const Expanded(child: _HeaderBrand()),
+                    _HeaderIconButton(
+                      icon: Icons.settings_rounded,
+                      tooltip: 'Connection settings',
+                      onPressed: onSettings,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderBrand extends StatelessWidget {
+  const _HeaderBrand();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 50,
+          height: 46,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              const Icon(Icons.home_rounded, color: Colors.white, size: 46),
+              Positioned(
+                bottom: 9,
+                child: Icon(
+                  Icons.wifi_rounded,
+                  color: _AppPalette.primary,
+                  size: 16,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'M HOME',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.6,
+                height: 1.1,
+              ),
+            ),
+            Text(
+              'M2N IoT',
+              style: TextStyle(
+                color: Color(0xE6FFFFFF),
+                fontSize: 11,
+                fontStyle: FontStyle.italic,
+                letterSpacing: 0.6,
+                height: 1.25,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _HeaderIconButton extends StatelessWidget {
+  const _HeaderIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+      ),
+      child: IconButton(
+        onPressed: onPressed,
+        tooltip: tooltip,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+        icon: Icon(icon, color: Colors.white, size: 22),
+      ),
+    );
+  }
+}
+
+/// Soft background with decorative waves at the bottom.
+class _DashboardBackdrop extends StatelessWidget {
+  const _DashboardBackdrop();
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFF8FBFF), Color(0xFFEAF3FF)],
+            ),
+          ),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: SizedBox(
+            width: double.infinity,
+            height: 170,
+            child: CustomPaint(painter: _BottomWavesPainter()),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BottomWavesPainter extends CustomPainter {
+  const _BottomWavesPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final firstWave = Paint()
+      ..color = const Color(0xFFD6E8FF).withValues(alpha: 0.85);
+    final firstPath = Path()
+      ..moveTo(0, size.height * 0.55)
+      ..cubicTo(
+        size.width * 0.25,
+        size.height * 0.20,
+        size.width * 0.55,
+        size.height * 0.88,
+        size.width,
+        size.height * 0.42,
+      )
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(firstPath, firstWave);
+
+    final secondWave = Paint()
+      ..color = const Color(0xFFBFDCFF).withValues(alpha: 0.55);
+    final secondPath = Path()
+      ..moveTo(0, size.height * 0.76)
+      ..cubicTo(
+        size.width * 0.35,
+        size.height * 0.45,
+        size.width * 0.65,
+        size.height * 1.05,
+        size.width,
+        size.height * 0.64,
+      )
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(secondPath, secondWave);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Phone / device / voltage summary cards.
+class _StatusRow extends StatelessWidget {
+  const _StatusRow({
+    required this.isConnected,
+    required this.isDeviceConnected,
+    required this.voltage,
+  });
+
+  final bool isConnected;
+  final bool isDeviceConnected;
+  final double voltage;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _StatusCard(
+            icon: Icons.phone_android_rounded,
+            label: 'Phone',
+            value: isConnected ? 'Connected' : 'Offline',
+            color: isConnected ? _AppPalette.green : _AppPalette.red,
+            active: isConnected,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _StatusCard(
+            icon: Icons.cloud_done_rounded,
+            label: 'Device',
+            value: isDeviceConnected ? 'Connected' : 'Offline',
+            color: isDeviceConnected ? _AppPalette.green : _AppPalette.red,
+            active: isDeviceConnected,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _StatusCard(
+            icon: Icons.bolt_rounded,
+            label: 'Voltage',
+            value: '${voltage.toStringAsFixed(1)} V',
+            color: _AppPalette.orange,
+            active: true,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StatusCard extends StatelessWidget {
+  const _StatusCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.active,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color color;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      label: '$label: $value',
+      child: Container(
+        height: 80,
+        padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF1B4F9C).withValues(alpha: 0.08),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [color, Color.lerp(color, Colors.white, 0.25)!],
+                      ),
+                      borderRadius: BorderRadius.circular(9),
+                      boxShadow: [
+                        BoxShadow(
+                          color: color.withValues(alpha: 0.30),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Icon(icon, color: Colors.white, size: 18),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: _AppPalette.ink,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            value,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: color,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 7),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              height: 3.5,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: active ? 1 : 0.30),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Hero banner with the smart-home message and house illustration.
+class _HeroBanner extends StatelessWidget {
+  const _HeroBanner({required this.isDeviceConnected});
+
+  final bool isDeviceConnected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 178,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFE4EFFF), Color(0xFFF7FBFF)],
+        ),
+        border: Border.all(color: Colors.white, width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1B4F9C).withValues(alpha: 0.10),
+            blurRadius: 26,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -40,
+            top: -60,
+            child: Container(
+              width: 210,
+              height: 210,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFBFDBFE).withValues(alpha: 0.45),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 60,
+            bottom: -70,
+            child: Container(
+              width: 170,
+              height: 170,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.70),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 10, 16),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 6,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Smart Home',
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 27,
+                            fontWeight: FontWeight.w900,
+                            color: _AppPalette.ink,
+                            letterSpacing: -0.6,
+                            height: 1.05,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Control  •  Monitor  •  Live Better',
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF3F6FA8),
+                            letterSpacing: 0.2,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      _OnlinePill(isOnline: isDeviceConnected),
+                    ],
+                  ),
+                ),
+                const Expanded(flex: 4, child: _HouseIllustration()),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OnlinePill extends StatelessWidget {
+  const _OnlinePill({required this.isOnline});
+
+  final bool isOnline;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isOnline ? _AppPalette.green : _AppPalette.red;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: color.withValues(alpha: 0.22)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            isOnline ? 'System online' : 'System offline',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HouseIllustration extends StatelessWidget {
+  const _HouseIllustration();
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.maxWidth < constraints.maxHeight
+            ? constraints.maxWidth
+            : constraints.maxHeight;
+        return Stack(
+          fit: StackFit.expand,
+          alignment: Alignment.center,
+          children: [
+            Center(
+              child: Container(
+                width: size * 0.92,
+                height: size * 0.92,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      Colors.white.withValues(alpha: 0.95),
+                      Colors.white.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 2,
+              child: Container(
+                width: size * 0.70,
+                height: size * 0.09,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF93C5FD).withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.all(
+                    Radius.elliptical(size * 0.35, size * 0.045),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: size * 0.02,
+              child: Icon(
+                Icons.wifi_rounded,
+                color: _AppPalette.primary,
+                size: size * 0.24,
+              ),
+            ),
+            Positioned(
+              bottom: size * 0.05,
+              child: ShaderMask(
+                blendMode: BlendMode.srcIn,
+                shaderCallback: (rect) => const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF1D4ED8), Color(0xFF60A5FA)],
+                ).createShader(rect),
+                child: Icon(
+                  Icons.house_rounded,
+                  size: size * 0.72,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _WarningBanner extends StatelessWidget {
+  const _WarningBanner({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFF4E5), Color(0xFFFFE9CC)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFF6C177)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: _AppPalette.orange,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.warning_amber_rounded,
+              color: Colors.white,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Device warning',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF8A4B00),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  message,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: Color(0xFF7C4A12),
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Blue section header merged with the white appliance panel.
+class _AppliancesSection extends StatelessWidget {
+  const _AppliancesSection({required this.appliances});
+
+  final List<_Appliance> appliances;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white),
+        boxShadow: [
+          BoxShadow(
+            color: _AppPalette.primary.withValues(alpha: 0.10),
+            blurRadius: 26,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [_AppPalette.primaryDark, _AppPalette.primaryLight],
+              ),
+            ),
+            child: const Row(
+              children: [
+                Expanded(child: Divider(color: Colors.white30, thickness: 1.4)),
+                SizedBox(width: 12),
+                Icon(Icons.home_rounded, color: Colors.white, size: 24),
+                SizedBox(width: 8),
+                Text(
+                  'HOME APPLIANCES',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+                SizedBox(width: 12),
+                Expanded(child: Divider(color: Colors.white30, thickness: 1.4)),
+              ],
+            ),
+          ),
+          Container(
+            width: double.infinity,
+            color: Colors.white,
+            padding: const EdgeInsets.all(14),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final crossAxisCount = constraints.maxWidth >= 860
+                    ? 4
+                    : constraints.maxWidth >= 560
+                    ? 3
+                    : 2;
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: appliances.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: crossAxisCount,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    mainAxisExtent: 116,
+                  ),
+                  itemBuilder: (context, index) =>
+                      _ApplianceCard(appliance: appliances[index]),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ApplianceCard extends StatelessWidget {
+  const _ApplianceCard({required this.appliance});
+
+  final _Appliance appliance;
+
+  @override
+  Widget build(BuildContext context) {
+    final isOn = appliance.isOn;
+
+    return Semantics(
+      button: true,
+      toggled: isOn,
+      label: '${appliance.label}, ${isOn ? 'on' : 'off'}',
+      onTap: () => appliance.onChanged(!isOn),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: isOn
+                  ? _AppPalette.primary.withValues(alpha: 0.20)
+                  : const Color(0xFF1B4F9C).withValues(alpha: 0.06),
+              blurRadius: isOn ? 16 : 10,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isOn
+                    ? [const Color(0xFFEAF3FF), const Color(0xFFD9E9FF)]
+                    : [Colors.white, const Color(0xFFF4F8FF)],
+              ),
+              border: Border.all(
+                color: isOn
+                    ? _AppPalette.primary.withValues(alpha: 0.45)
+                    : _AppPalette.cardBorder,
+                width: 1.2,
+              ),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: InkWell(
+              onTap: () => appliance.onChanged(!isOn),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final compact = constraints.maxWidth < 130;
+                  final tileSize = compact ? 36.0 : 42.0;
+                  final switchWidth = compact ? 38.0 : 44.0;
+                  final stateWidth = compact ? 18.0 : 24.0;
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Row(
+                          children: [
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              width: tileSize,
+                              height: tileSize,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(13),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: isOn
+                                      ? [
+                                          _AppPalette.primary,
+                                          _AppPalette.primaryLight,
+                                        ]
+                                      : [
+                                          const Color(0xFFEAF2FF),
+                                          const Color(0xFFDCEBFF),
+                                        ],
+                                ),
+                                boxShadow: isOn
+                                    ? [
+                                        BoxShadow(
+                                          color: _AppPalette.primary.withValues(
+                                            alpha: 0.30,
+                                          ),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              child: Icon(
+                                appliance.icon,
+                                size: compact ? 20 : 23,
+                                color: isOn
+                                    ? Colors.white
+                                    : _AppPalette.primary,
+                              ),
+                            ),
+                            const Spacer(),
+                            SizedBox(
+                              width: switchWidth,
+                              height: 36,
+                              child: FittedBox(
+                                fit: BoxFit.contain,
+                                child: ExcludeSemantics(
+                                  child: Switch(
+                                    value: isOn,
+                                    onChanged: appliance.onChanged,
+                                    activeThumbColor: Colors.white,
+                                    activeTrackColor: _AppPalette.primary,
+                                    inactiveThumbColor: Colors.white,
+                                    inactiveTrackColor: const Color(0xFF9AA9BF),
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              width: stateWidth,
+                              child: Text(
+                                isOn ? 'ON' : 'OFF',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: compact ? 9 : 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: isOn
+                                      ? _AppPalette.primary
+                                      : const Color(0xFF7A8BA3),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          appliance.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: _AppPalette.ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Card shown when no MQTT configuration exists yet.
+class _SetupCard extends StatelessWidget {
+  const _SetupCard({required this.onAddDevice});
+
+  final VoidCallback onAddDevice;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white),
+        boxShadow: [
+          BoxShadow(
+            color: _AppPalette.primary.withValues(alpha: 0.10),
+            blurRadius: 26,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 76,
+            height: 76,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [_AppPalette.primary, _AppPalette.primaryLight],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: _AppPalette.primary.withValues(alpha: 0.30),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.add_home_work_rounded,
+              color: Colors.white,
+              size: 36,
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'Connect your home',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: _AppPalette.ink,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Add your MQTT broker and device ID to start monitoring and controlling your appliances.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.5,
+              color: _AppPalette.inkSoft,
+            ),
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: onAddDevice,
+              icon: const Icon(Icons.add_rounded, size: 20),
+              label: const Text('Add Device Connection'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MenuTile extends StatelessWidget {
+  const _MenuTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: _AppPalette.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: _AppPalette.primary, size: 21),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: _AppPalette.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: _AppPalette.inkSoft,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: Color(0xFFB6C4D8)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Simple view model for one appliance card.
+class _Appliance {
+  const _Appliance(this.label, this.icon, this.isOn, this.onChanged);
+
+  final String label;
+  final IconData icon;
+  final bool isOn;
+  final ValueChanged<bool> onChanged;
 }
