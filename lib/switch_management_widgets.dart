@@ -1,0 +1,969 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'appliance_models.dart';
+
+class _LocalPalette {
+  static const Color primary = Color(0xFF0B46C4);
+  static const Color primaryDark = Color(0xFF062E86);
+  static const Color primaryLight = Color(0xFF3B82F6);
+  static const Color ink = Color(0xFF0F2A5C);
+  static const Color inkSoft = Color(0xFF5B7396);
+  static const Color background = Color(0xFFF2F7FF);
+  static const Color cardBorder = Color(0xFFE3ECFB);
+  static const Color red = Color(0xFFEF4444);
+}
+
+/// A modal bottom sheet for picking an appliance icon.
+class ApplianceIconPickerDialog extends StatefulWidget {
+  final String? initialIconKey;
+
+  const ApplianceIconPickerDialog({super.key, this.initialIconKey});
+
+  static Future<String?> show(BuildContext context, {String? initialIconKey}) {
+    return showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (context) => ApplianceIconPickerDialog(initialIconKey: initialIconKey),
+    );
+  }
+
+  @override
+  State<ApplianceIconPickerDialog> createState() => _ApplianceIconPickerDialogState();
+}
+
+class _ApplianceIconPickerDialogState extends State<ApplianceIconPickerDialog> {
+  String _selectedCategory = 'All';
+  String? _selectedKey;
+  String _searchQuery = '';
+
+  final List<String> _categories = [
+    'All',
+    'Fans',
+    'Lights',
+    'Climate & Water',
+    'Appliances',
+    'Power & Control',
+    'Smart Home',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedKey = widget.initialIconKey;
+  }
+
+  List<ApplianceIconInfo> get _filteredIcons {
+    return kApplianceIconCatalog.where((info) {
+      final matchesCategory = _selectedCategory == 'All' || info.category == _selectedCategory;
+      final matchesSearch = _searchQuery.isEmpty ||
+          info.label.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+          info.category.toLowerCase().contains(_searchQuery.toLowerCase());
+      return matchesCategory && matchesSearch;
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.85,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (context, scrollController) {
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: _LocalPalette.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.dashboard_customize_rounded, color: _LocalPalette.primary, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Select Appliance Icon',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: _LocalPalette.ink,
+                        ),
+                      ),
+                      Text(
+                        'Choose an icon for your switch',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: _LocalPalette.inkSoft,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            // Search field
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: TextField(
+                onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                decoration: InputDecoration(
+                  hintText: 'Search icons (e.g. Fan, Light, Pump)...',
+                  hintStyle: const TextStyle(fontSize: 13, color: _LocalPalette.inkSoft),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20, color: _LocalPalette.inkSoft),
+                  filled: true,
+                  fillColor: _LocalPalette.background,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
+            // Categories Horizontal List
+            SizedBox(
+              height: 48,
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                scrollDirection: Axis.horizontal,
+                itemCount: _categories.length,
+                separatorBuilder: (context, index) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final cat = _categories[index];
+                  final isSelected = cat == _selectedCategory;
+                  return ChoiceChip(
+                    label: Text(cat),
+                    selected: isSelected,
+                    onSelected: (_) => setState(() => _selectedCategory = cat),
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                      color: isSelected ? Colors.white : _LocalPalette.ink,
+                    ),
+                    selectedColor: _LocalPalette.primary,
+                    backgroundColor: _LocalPalette.background,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: BorderSide(
+                        color: isSelected ? Colors.transparent : _LocalPalette.cardBorder,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const Divider(height: 1),
+            // Icons Grid
+            Expanded(
+              child: GridView.builder(
+                controller: scrollController,
+                padding: const EdgeInsets.all(16),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 0.85,
+                ),
+                itemCount: _filteredIcons.length,
+                itemBuilder: (context, index) {
+                  final item = _filteredIcons[index];
+                  final isSelected = item.key == _selectedKey;
+                  return InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _selectedKey = item.key);
+                      Navigator.of(context).pop(item.key);
+                    },
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: isSelected ? const Color(0xFFEAF3FF) : Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isSelected ? _LocalPalette.primary : _LocalPalette.cardBorder,
+                          width: isSelected ? 2 : 1,
+                        ),
+                        boxShadow: isSelected
+                            ? [
+                                BoxShadow(
+                                  color: _LocalPalette.primary.withValues(alpha: 0.2),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      padding: const EdgeInsets.all(8),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: isSelected
+                                  ? const LinearGradient(
+                                      colors: [_LocalPalette.primary, _LocalPalette.primaryLight],
+                                    )
+                                  : LinearGradient(
+                                      colors: [
+                                        _LocalPalette.primary.withValues(alpha: 0.08),
+                                        _LocalPalette.primary.withValues(alpha: 0.04),
+                                      ],
+                                    ),
+                            ),
+                            child: Icon(
+                              item.icon,
+                              color: isSelected ? Colors.white : _LocalPalette.primary,
+                              size: 24,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            item.label,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                              color: isSelected ? _LocalPalette.primary : _LocalPalette.ink,
+                              height: 1.1,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// A dialog or sheet to Add or Edit a switch.
+class AddEditSwitchSheet extends StatefulWidget {
+  final ApplianceSwitch? initialSwitch;
+  final String deviceId;
+  final ValueChanged<ApplianceSwitch> onSave;
+  final VoidCallback? onDelete;
+
+  const AddEditSwitchSheet({
+    super.key,
+    this.initialSwitch,
+    required this.deviceId,
+    required this.onSave,
+    this.onDelete,
+  });
+
+  static Future<void> show({
+    required BuildContext context,
+    ApplianceSwitch? initialSwitch,
+    required String deviceId,
+    required ValueChanged<ApplianceSwitch> onSave,
+    VoidCallback? onDelete,
+  }) {
+    return showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: AddEditSwitchSheet(
+          initialSwitch: initialSwitch,
+          deviceId: deviceId,
+          onSave: onSave,
+          onDelete: onDelete,
+        ),
+      ),
+    );
+  }
+
+  @override
+  State<AddEditSwitchSheet> createState() => _AddEditSwitchSheetState();
+}
+
+class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late TextEditingController _nameController;
+  late TextEditingController _subtitleController;
+  late TextEditingController _topicController;
+  late String _iconKey;
+
+  bool get _isEditing => widget.initialSwitch != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.initialSwitch?.name ?? '');
+    _subtitleController = TextEditingController(text: widget.initialSwitch?.subtitle ?? '');
+    _topicController = TextEditingController(text: widget.initialSwitch?.topicSuffix ?? '');
+    _iconKey = widget.initialSwitch?.iconKey ?? 'ceiling_fan';
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _subtitleController.dispose();
+    _topicController.dispose();
+    super.dispose();
+  }
+
+  void _applyPreset(AppliancePreset preset) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _nameController.text = preset.name;
+      _subtitleController.text = preset.defaultSubtitle;
+      _topicController.text = preset.defaultTopicSuffix;
+      _iconKey = preset.iconKey;
+    });
+  }
+
+  Future<void> _pickIcon() async {
+    final result = await ApplianceIconPickerDialog.show(context, initialIconKey: _iconKey);
+    if (result != null) {
+      setState(() => _iconKey = result);
+    }
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+
+    final id = widget.initialSwitch?.id ?? 'switch_${DateTime.now().millisecondsSinceEpoch}';
+    final result = ApplianceSwitch(
+      id: id,
+      name: _nameController.text.trim(),
+      subtitle: _subtitleController.text.trim(),
+      topicSuffix: _topicController.text.trim(),
+      iconKey: _iconKey,
+    );
+
+    widget.onSave(result);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currentIcon = getApplianceIcon(_iconKey);
+    final currentLabel = getApplianceIconLabel(_iconKey);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Header
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: _LocalPalette.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    _isEditing ? Icons.edit_rounded : Icons.add_circle_outline_rounded,
+                    color: _LocalPalette.primary,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  _isEditing ? 'Edit Switch' : 'Add New Switch',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: _LocalPalette.ink,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Quick Preset Selector (especially helpful when adding or changing)
+            Row(
+              children: [
+                const Text(
+                  'Quick Appliance Presets',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: _LocalPalette.ink,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: _LocalPalette.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    '1-15',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: _LocalPalette.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 42,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: k15AppliancePresets.length,
+                separatorBuilder: (context, index) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final preset = k15AppliancePresets[index];
+                  final isSelected = _nameController.text == preset.name;
+                  return ActionChip(
+                    avatar: Icon(
+                      preset.icon,
+                      size: 16,
+                      color: isSelected ? Colors.white : _LocalPalette.primary,
+                    ),
+                    label: Text(
+                      '${preset.number}. ${preset.name}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                        color: isSelected ? Colors.white : _LocalPalette.ink,
+                      ),
+                    ),
+                    backgroundColor: isSelected ? _LocalPalette.primary : _LocalPalette.background,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: isSelected ? Colors.transparent : _LocalPalette.cardBorder,
+                      ),
+                    ),
+                    onPressed: () => _applyPreset(preset),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // Icon Selector Tile
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _LocalPalette.background,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _LocalPalette.cardBorder),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [_LocalPalette.primary, _LocalPalette.primaryLight],
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _LocalPalette.primary.withValues(alpha: 0.25),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Icon(currentIcon, color: Colors.white, size: 28),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Switch Icon',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: _LocalPalette.inkSoft,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          currentLabel,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: _LocalPalette.ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _pickIcon,
+                    icon: const Icon(Icons.edit_rounded, size: 16),
+                    label: const Text('Change Icon'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _LocalPalette.primary,
+                      side: const BorderSide(color: _LocalPalette.primaryLight),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // Switch Name Input
+            TextFormField(
+              controller: _nameController,
+              decoration: InputDecoration(
+                labelText: 'Switch Name *',
+                hintText: 'e.g. Ceiling Fan, Water Pump, TV',
+                prefixIcon: const Icon(Icons.label_outline_rounded, color: _LocalPalette.inkSoft),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _LocalPalette.cardBorder),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _LocalPalette.cardBorder),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _LocalPalette.primary, width: 1.6),
+                ),
+              ),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Please enter a switch name';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 14),
+
+            // Subtitle / Label Input
+            TextFormField(
+              controller: _subtitleController,
+              decoration: InputDecoration(
+                labelText: 'Subtitle / Room (Optional)',
+                hintText: 'e.g. Fan 1, Hall Light, Master Bedroom',
+                prefixIcon: const Icon(Icons.short_text_rounded, color: _LocalPalette.inkSoft),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _LocalPalette.cardBorder),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _LocalPalette.cardBorder),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _LocalPalette.primary, width: 1.6),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Topic Suffix Input
+            TextFormField(
+              controller: _topicController,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'MQTT Topic Suffix *',
+                hintText: 'e.g. fan_1, water_pump, light_1',
+                prefixIcon: const Icon(Icons.tag_rounded, color: _LocalPalette.inkSoft),
+                helperText: widget.deviceId.isNotEmpty
+                    ? 'Publish topic: ${widget.deviceId}/${_topicController.text.trim().isEmpty ? '<suffix>' : _topicController.text.trim()}'
+                    : 'Topic: ${_topicController.text.trim()}',
+                helperStyle: const TextStyle(fontSize: 11, color: _LocalPalette.primaryDark),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _LocalPalette.cardBorder),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _LocalPalette.cardBorder),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _LocalPalette.primary, width: 1.6),
+                ),
+              ),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Please enter a topic suffix';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 24),
+
+            // Submit Button
+            ElevatedButton(
+              onPressed: _submit,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _LocalPalette.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                elevation: 2,
+              ),
+              child: Text(
+                _isEditing ? 'Save Changes' : 'Add Switch',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+            ),
+
+            // Delete button if editing
+            if (_isEditing && widget.onDelete != null) ...[
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Delete Switch?'),
+                      content: Text('Are you sure you want to delete "${widget.initialSwitch?.name}"?'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            Navigator.of(context).pop();
+                            widget.onDelete!();
+                          },
+                          style: TextButton.styleFrom(foregroundColor: _LocalPalette.red),
+                          child: const Text('Delete'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.delete_outline_rounded, color: _LocalPalette.red),
+                label: const Text(
+                  'Delete Switch',
+                  style: TextStyle(color: _LocalPalette.red, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A comprehensive bottom sheet to manage, reorder, edit, and reset all switches.
+class ManageSwitchesSheet extends StatelessWidget {
+  final List<ApplianceSwitch> switches;
+  final String deviceId;
+  final ValueChanged<List<ApplianceSwitch>> onReorder;
+  final ValueChanged<ApplianceSwitch> onEdit;
+  final ValueChanged<ApplianceSwitch> onDelete;
+  final VoidCallback onAdd;
+  final VoidCallback onResetDefaults;
+
+  const ManageSwitchesSheet({
+    super.key,
+    required this.switches,
+    required this.deviceId,
+    required this.onReorder,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onAdd,
+    required this.onResetDefaults,
+  });
+
+  static Future<void> show({
+    required BuildContext context,
+    required List<ApplianceSwitch> switches,
+    required String deviceId,
+    required ValueChanged<List<ApplianceSwitch>> onReorder,
+    required ValueChanged<ApplianceSwitch> onEdit,
+    required ValueChanged<ApplianceSwitch> onDelete,
+    required VoidCallback onAdd,
+    required VoidCallback onResetDefaults,
+  }) {
+    return showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (context) => DraggableScrollableSheet(
+        initialChildSize: 0.85,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        expand: false,
+        builder: (context, scrollController) => ManageSwitchesSheet(
+          switches: switches,
+          deviceId: deviceId,
+          onReorder: onReorder,
+          onEdit: onEdit,
+          onDelete: onDelete,
+          onAdd: onAdd,
+          onResetDefaults: onResetDefaults,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 16, 12),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: _LocalPalette.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.tune_rounded, color: _LocalPalette.primary, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Manage Switches',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: _LocalPalette.ink,
+                    ),
+                  ),
+                  Text(
+                    '${switches.length} switches configured',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: _LocalPalette.inkSoft,
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Add'),
+                style: TextButton.styleFrom(
+                  foregroundColor: _LocalPalette.primary,
+                  backgroundColor: _LocalPalette.background,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: switches.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.power_off_rounded, size: 48, color: _LocalPalette.inkSoft),
+                      const SizedBox(height: 12),
+                      const Text('No switches configured'),
+                      const SizedBox(height: 12),
+                      ElevatedButton(
+                        onPressed: onResetDefaults,
+                        child: const Text('Load 15 Standard Appliances'),
+                      ),
+                    ],
+                  ),
+                )
+              : ReorderableListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  itemCount: switches.length,
+                  onReorder: (oldIndex, newIndex) {
+                    final list = List<ApplianceSwitch>.from(switches);
+                    if (oldIndex < newIndex) newIndex -= 1;
+                    final item = list.removeAt(oldIndex);
+                    list.insert(newIndex, item);
+                    onReorder(list);
+                  },
+                  itemBuilder: (context, index) {
+                    final item = switches[index];
+                    return Container(
+                      key: ValueKey(item.id),
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: _LocalPalette.cardBorder),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _LocalPalette.primary.withValues(alpha: 0.04),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: ListTile(
+                        leading: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [_LocalPalette.primary, _LocalPalette.primaryLight],
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(item.icon, color: Colors.white, size: 22),
+                        ),
+                        title: Text(
+                          item.name,
+                          style: const TextStyle(fontWeight: FontWeight.w700, color: _LocalPalette.ink),
+                        ),
+                        subtitle: Text(
+                          '${item.subtitle.isNotEmpty ? '${item.subtitle} • ' : ''}${item.fullTopic(deviceId)}',
+                          style: const TextStyle(fontSize: 11, color: _LocalPalette.inkSoft),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.edit_outlined, color: _LocalPalette.primary, size: 20),
+                              tooltip: 'Edit switch',
+                              onPressed: () => onEdit(item),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline_rounded, color: _LocalPalette.red, size: 20),
+                              tooltip: 'Delete switch',
+                              onPressed: () => onDelete(item),
+                            ),
+                            const Icon(Icons.drag_handle_rounded, color: _LocalPalette.inkSoft),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Reset Switches?'),
+                          content: const Text(
+                            'This will reset your switches list to the 15 standard home appliances (Ceiling Fan, Tube Light, Water Pump, etc.).',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(),
+                              child: const Text('Cancel'),
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                Navigator.of(ctx).pop();
+                                onResetDefaults();
+                              },
+                              child: const Text('Reset'),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.restore_rounded, size: 18),
+                    label: const Text('Reset to 15 Presets'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _LocalPalette.inkSoft,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: onAdd,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Add Switch'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _LocalPalette.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

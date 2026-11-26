@@ -5,7 +5,10 @@ import 'package:mqtt_client/mqtt_server_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'wifi_provisioning.dart';
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'appliance_models.dart';
+import 'switch_management_widgets.dart';
 
 void main() {
   runApp(const MyApp());
@@ -390,15 +393,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
   bool hasWarning = false; // Whether there's an active warning
   bool isConfigured = false; // Whether connection is configured
 
-  // Appliance states
-  bool isBulbOn = false;
-  bool isFanOn = false;
-  bool isTvOn = false;
-  bool isAcOn = false;
-  bool isSocketOn = false;
-  bool isSwitch1On = false;
-  bool isSwitch2On = false;
-  bool isSwitch3On = false;
+  // Appliance switches and states
+  static const String _kSwitchesPrefKey = 'user_appliances_v1';
+  List<ApplianceSwitch> switches = [];
+  final Map<String, bool> switchStates = {};
 
   // Configurable MQTT settings
   String brokerAddress = '';
@@ -414,16 +412,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
   String voltageTopic = '';
   String deviceConnectionTopic = '';
   String warningTopic = '';
-
-  // Appliance topics
-  String bulbTopic = '';
-  String fanTopic = '';
-  String tvTopic = '';
-  String acTopic = '';
-  String socketTopic = '';
-  String switch1Topic = '';
-  String switch2Topic = '';
-  String switch3Topic = '';
 
   // Listener for subscription updates
   StreamSubscription? subscription;
@@ -443,6 +431,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
   Future<void> _loadConfiguration() async {
     final prefs = await SharedPreferences.getInstance();
+    await _loadSwitches(prefs);
     setState(() {
       brokerAddress = prefs.getString('brokerAddress') ?? '';
       brokerPort =
@@ -463,22 +452,45 @@ class _HomeDashboardState extends State<HomeDashboard> {
         voltageTopic = '$deviceId/home/voltage';
         deviceConnectionTopic = '$deviceId/home/dev_connection';
         warningTopic = '$deviceId/home/warning';
-
-        // Set up appliance topics
-        bulbTopic = '$deviceId/bulb';
-        fanTopic = '$deviceId/fan';
-        tvTopic = '$deviceId/tv';
-        acTopic = '$deviceId/ac';
-        socketTopic = '$deviceId/socket';
-        switch1Topic = '$deviceId/switch_1';
-        switch2Topic = '$deviceId/switch_2';
-        switch3Topic = '$deviceId/switch_3';
       }
     });
 
     if (isConfigured) {
       _prepareMqttClient();
     }
+  }
+
+  Future<void> _loadSwitches([SharedPreferences? existingPrefs]) async {
+    final prefs = existingPrefs ?? await SharedPreferences.getInstance();
+    final raw = prefs.getString(_kSwitchesPrefKey);
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final list = jsonDecode(raw) as List;
+        final loaded = list
+            .map((e) => ApplianceSwitch.fromJson(e as Map<String, dynamic>))
+            .toList();
+        if (loaded.isNotEmpty) {
+          setState(() {
+            switches = loaded;
+          });
+          return;
+        }
+      } catch (_) {
+        // Fallback to presets on decode error
+      }
+    }
+    // Default to the 15 standard appliance presets
+    final defaults = getDefaultSwitches();
+    setState(() {
+      switches = defaults;
+    });
+    await _saveSwitches();
+  }
+
+  Future<void> _saveSwitches() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = jsonEncode(switches.map((s) => s.toJson()).toList());
+    await prefs.setString(_kSwitchesPrefKey, raw);
   }
 
   Future<void> _refreshConfiguration() async {
@@ -585,17 +597,16 @@ class _HomeDashboardState extends State<HomeDashboard> {
     // Subscribe to topics
     client!.subscribe(voltageTopic, MqttQos.atLeastOnce);
     client!.subscribe(deviceConnectionTopic, MqttQos.atLeastOnce);
-    client!.subscribe(warningTopic, MqttQos.atLeastOnce);
+    if (warningTopic.isNotEmpty)
+      client!.subscribe(warningTopic, MqttQos.atLeastOnce);
 
-    // Subscribe to appliance topics
-    client!.subscribe(bulbTopic, MqttQos.atLeastOnce);
-    client!.subscribe(fanTopic, MqttQos.atLeastOnce);
-    client!.subscribe(tvTopic, MqttQos.atLeastOnce);
-    client!.subscribe(acTopic, MqttQos.atLeastOnce);
-    client!.subscribe(socketTopic, MqttQos.atLeastOnce);
-    client!.subscribe(switch1Topic, MqttQos.atLeastOnce);
-    client!.subscribe(switch2Topic, MqttQos.atLeastOnce);
-    client!.subscribe(switch3Topic, MqttQos.atLeastOnce);
+    // Subscribe to dynamic switch topics
+    for (final s in switches) {
+      final topic = s.fullTopic(deviceId);
+      if (topic.isNotEmpty) {
+        client!.subscribe(topic, MqttQos.atLeastOnce);
+      }
+    }
 
     // Create a single listener for all updates
     subscription = client!.updates!.listen((
@@ -618,38 +629,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
         setState(() {
           isDeviceConnected = payload.toLowerCase() == 'connected';
         });
-      } else if (c[0].topic == bulbTopic) {
-        setState(() {
-          isBulbOn = payload.toUpperCase() == 'ON';
-        });
-      } else if (c[0].topic == fanTopic) {
-        setState(() {
-          isFanOn = payload.toUpperCase() == 'ON';
-        });
-      } else if (c[0].topic == tvTopic) {
-        setState(() {
-          isTvOn = payload.toUpperCase() == 'ON';
-        });
-      } else if (c[0].topic == acTopic) {
-        setState(() {
-          isAcOn = payload.toUpperCase() == 'ON';
-        });
-      } else if (c[0].topic == socketTopic) {
-        setState(() {
-          isSocketOn = payload.toUpperCase() == 'ON';
-        });
-      } else if (c[0].topic == switch1Topic) {
-        setState(() {
-          isSwitch1On = payload.toUpperCase() == 'ON';
-        });
-      } else if (c[0].topic == switch2Topic) {
-        setState(() {
-          isSwitch2On = payload.toUpperCase() == 'ON';
-        });
-      } else if (c[0].topic == switch3Topic) {
-        setState(() {
-          isSwitch3On = payload.toUpperCase() == 'ON';
-        });
       } else if (c[0].topic == warningTopic) {
         setState(() {
           // If payload is empty or "none", clear the warning
@@ -661,6 +640,16 @@ class _HomeDashboardState extends State<HomeDashboard> {
             warningMessage = payload;
           }
         });
+      } else {
+        // Match message against configured switches
+        final bool isOn = payload.toUpperCase() == 'ON';
+        for (final s in switches) {
+          if (s.fullTopic(deviceId) == c[0].topic) {
+            setState(() {
+              switchStates[s.id] = isOn;
+            });
+          }
+        }
       }
     });
   }
@@ -688,64 +677,22 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
   /// Builds the appliance list for the dashboard grid.
   List<_Appliance> _buildAppliances() {
-    return [
-      _Appliance(
-        'Bulb',
-        Icons.lightbulb_rounded,
-        isBulbOn,
-        (value) => _toggleAppliance(bulbTopic, value, (on) => isBulbOn = on),
-      ),
-      _Appliance(
-        'Fan',
-        Icons.wind_power_rounded,
-        isFanOn,
-        (value) => _toggleAppliance(fanTopic, value, (on) => isFanOn = on),
-      ),
-      _Appliance(
-        'TV',
-        Icons.tv_rounded,
-        isTvOn,
-        (value) => _toggleAppliance(tvTopic, value, (on) => isTvOn = on),
-      ),
-      _Appliance(
-        'AC',
-        Icons.ac_unit_rounded,
-        isAcOn,
-        (value) => _toggleAppliance(acTopic, value, (on) => isAcOn = on),
-      ),
-      _Appliance(
-        'Socket',
-        Icons.electrical_services_rounded,
-        isSocketOn,
-        (value) =>
-            _toggleAppliance(socketTopic, value, (on) => isSocketOn = on),
-      ),
-      _Appliance(
-        'Switch 1',
-        Icons.toggle_on_rounded,
-        isSwitch1On,
-        (value) =>
-            _toggleAppliance(switch1Topic, value, (on) => isSwitch1On = on),
-      ),
-      _Appliance(
-        'Switch 2',
-        Icons.toggle_on_rounded,
-        isSwitch2On,
-        (value) =>
-            _toggleAppliance(switch2Topic, value, (on) => isSwitch2On = on),
-      ),
-      _Appliance(
-        'Switch 3',
-        Icons.toggle_on_rounded,
-        isSwitch3On,
-        (value) =>
-            _toggleAppliance(switch3Topic, value, (on) => isSwitch3On = on),
-      ),
-    ];
+    return switches.map((s) {
+      final isOn = switchStates[s.id] ?? false;
+      return _Appliance(
+        id: s.id,
+        label: s.name,
+        subtitle: s.subtitle,
+        icon: s.icon,
+        isOn: isOn,
+        onChanged: (value) => _toggleSwitch(s, value),
+        onEdit: () => _showEditSwitchDialog(s),
+      );
+    }).toList();
   }
 
   /// Updates the card immediately (optimistic UI) and publishes the command.
-  void _toggleAppliance(String topic, bool value, void Function(bool) assign) {
+  void _toggleSwitch(ApplianceSwitch item, bool value) {
     if (client?.connectionStatus?.state != MqttConnectionState.connected) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -757,9 +704,125 @@ class _HomeDashboardState extends State<HomeDashboard> {
       return;
     }
 
-    setState(() => assign(value));
-    _publishApplianceCommand(topic, value);
+    setState(() => switchStates[item.id] = value);
+    _publishApplianceCommand(item.fullTopic(deviceId), value);
     HapticFeedback.selectionClick();
+  }
+
+  void _showAddSwitchDialog() {
+    AddEditSwitchSheet.show(
+      context: context,
+      deviceId: deviceId,
+      onSave: (newSwitch) {
+        setState(() {
+          switches.add(newSwitch);
+          switchStates[newSwitch.id] = false;
+        });
+        _saveSwitches();
+        if (client?.connectionStatus?.state == MqttConnectionState.connected &&
+            deviceId.isNotEmpty) {
+          client!.subscribe(newSwitch.fullTopic(deviceId), MqttQos.atLeastOnce);
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Added switch "${newSwitch.name}"')),
+        );
+      },
+    );
+  }
+
+  void _showEditSwitchDialog(ApplianceSwitch item) {
+    final oldTopic = item.fullTopic(deviceId);
+    AddEditSwitchSheet.show(
+      context: context,
+      initialSwitch: item,
+      deviceId: deviceId,
+      onSave: (updatedSwitch) {
+        setState(() {
+          final index = switches.indexWhere((s) => s.id == updatedSwitch.id);
+          if (index != -1) {
+            switches[index] = updatedSwitch;
+          }
+        });
+        _saveSwitches();
+        if (client?.connectionStatus?.state == MqttConnectionState.connected &&
+            deviceId.isNotEmpty) {
+          final newTopic = updatedSwitch.fullTopic(deviceId);
+          if (oldTopic != newTopic) {
+            client!.unsubscribe(oldTopic);
+            client!.subscribe(newTopic, MqttQos.atLeastOnce);
+          }
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Updated "${updatedSwitch.name}"')),
+        );
+      },
+      onDelete: () {
+        setState(() {
+          switches.removeWhere((s) => s.id == item.id);
+          switchStates.remove(item.id);
+        });
+        _saveSwitches();
+        if (client?.connectionStatus?.state == MqttConnectionState.connected &&
+            deviceId.isNotEmpty) {
+          client!.unsubscribe(oldTopic);
+        }
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Deleted "${item.name}"')));
+      },
+    );
+  }
+
+  void _showManageSwitchesSheet() {
+    ManageSwitchesSheet.show(
+      context: context,
+      switches: switches,
+      deviceId: deviceId,
+      onReorder: (newList) {
+        setState(() => switches = newList);
+        _saveSwitches();
+      },
+      onEdit: (item) {
+        Navigator.of(context).pop();
+        _showEditSwitchDialog(item);
+      },
+      onDelete: (item) {
+        Navigator.of(context).pop();
+        final topic = item.fullTopic(deviceId);
+        setState(() {
+          switches.removeWhere((s) => s.id == item.id);
+          switchStates.remove(item.id);
+        });
+        _saveSwitches();
+        if (client?.connectionStatus?.state == MqttConnectionState.connected &&
+            deviceId.isNotEmpty) {
+          client!.unsubscribe(topic);
+        }
+      },
+      onAdd: () {
+        Navigator.of(context).pop();
+        _showAddSwitchDialog();
+      },
+      onResetDefaults: () {
+        Navigator.of(context).pop();
+        setState(() {
+          switches = getDefaultSwitches();
+          switchStates.clear();
+        });
+        _saveSwitches();
+        if (client?.connectionStatus?.state == MqttConnectionState.connected &&
+            deviceId.isNotEmpty) {
+          for (final s in switches) {
+            client!.subscribe(s.fullTopic(deviceId), MqttQos.atLeastOnce);
+          }
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Reset to 15 standard appliance switches'),
+          ),
+        );
+      },
+    );
   }
 
   void _onConnected() {
@@ -815,29 +878,45 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   onSettings: _navigateToConfiguration,
                 ),
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 30),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        if (!isConfigured)
-                          _SetupCard(onAddDevice: _navigateToConfiguration)
-                        else ...[
-                          _StatusRow(
-                            isConnected: isConnected,
-                            isDeviceConnected: isDeviceConnected,
-                            voltage: voltage,
+                  child: SafeArea(
+                    top: false,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 30),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 720),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              if (!isConfigured)
+                                _SetupCard(
+                                  onAddDevice: _navigateToConfiguration,
+                                )
+                              else ...[
+                                _StatusRow(
+                                  isConnected: isConnected,
+                                  isDeviceConnected: isDeviceConnected,
+                                  voltage: voltage,
+                                ),
+                                const SizedBox(height: 16),
+                                _HeroBanner(
+                                  isDeviceConnected: isDeviceConnected,
+                                ),
+                                const SizedBox(height: 16),
+                                if (hasWarning) ...[
+                                  _WarningBanner(message: warningMessage),
+                                  const SizedBox(height: 16),
+                                ],
+                                _AppliancesSection(
+                                  appliances: _buildAppliances(),
+                                  onAddSwitch: _showAddSwitchDialog,
+                                  onManageSwitches: _showManageSwitchesSheet,
+                                ),
+                              ],
+                            ],
                           ),
-                          const SizedBox(height: 16),
-                          _HeroBanner(isDeviceConnected: isDeviceConnected),
-                          const SizedBox(height: 16),
-                          if (hasWarning) ...[
-                            _WarningBanner(message: warningMessage),
-                            const SizedBox(height: 16),
-                          ],
-                          _AppliancesSection(appliances: _buildAppliances()),
-                        ],
-                      ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -852,6 +931,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
   void _showMenu(BuildContext context) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
@@ -859,69 +939,83 @@ class _HomeDashboardState extends State<HomeDashboard> {
       ),
       builder: (sheetContext) {
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(left: 6, bottom: 12),
-                  child: Text(
-                    'Menu',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: _AppPalette.ink,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(left: 6, bottom: 12),
+                    child: Text(
+                      'Menu',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: _AppPalette.ink,
+                      ),
                     ),
                   ),
-                ),
-                _MenuTile(
-                  icon: Icons.settings_rounded,
-                  title: 'Connection Configuration',
-                  subtitle: 'MQTT broker and device ID',
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _navigateToConfiguration();
-                  },
-                ),
-                _MenuTile(
-                  icon: Icons.wifi_rounded,
-                  title: 'WiFi Provisioning',
-                  subtitle: 'Set up the device network',
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _navigateToWifiProvisioning();
-                  },
-                ),
-                _MenuTile(
-                  icon: Icons.refresh_rounded,
-                  title: 'Refresh Connection',
-                  subtitle: 'Reconnect and reload settings',
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _refreshConfiguration();
-                  },
-                ),
-                _MenuTile(
-                  icon: Icons.bug_report_rounded,
-                  title: 'MQTT Debug Info',
-                  subtitle: 'Inspect the live connection state',
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _showDebugInfo(context);
-                  },
-                ),
-                _MenuTile(
-                  icon: Icons.info_rounded,
-                  title: 'About M HOME',
-                  subtitle: 'Version and app information',
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _showAboutDialog(context);
-                  },
-                ),
-              ],
+                  _MenuTile(
+                    icon: Icons.settings_rounded,
+                    title: 'Connection Configuration',
+                    subtitle: 'MQTT broker and device ID',
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _navigateToConfiguration();
+                    },
+                  ),
+                  _MenuTile(
+                    icon: Icons.tune_rounded,
+                    title: 'Manage Switches',
+                    subtitle: 'Add, edit, reorder or reset switches',
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _showManageSwitchesSheet();
+                    },
+                  ),
+                  _MenuTile(
+                    icon: Icons.wifi_rounded,
+                    title: 'WiFi Provisioning',
+                    subtitle: 'Set up the device network',
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _navigateToWifiProvisioning();
+                    },
+                  ),
+                  _MenuTile(
+                    icon: Icons.refresh_rounded,
+                    title: 'Refresh Connection',
+                    subtitle: 'Reconnect and reload settings',
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _refreshConfiguration();
+                    },
+                  ),
+                  _MenuTile(
+                    icon: Icons.bug_report_rounded,
+                    title: 'MQTT Debug Info',
+                    subtitle: 'Inspect the live connection state',
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _showDebugInfo(context);
+                    },
+                  ),
+                  _MenuTile(
+                    icon: Icons.info_rounded,
+                    title: 'About M HOME',
+                    subtitle: 'Version and app information',
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _showAboutDialog(context);
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -1729,9 +1823,15 @@ class _WarningBanner extends StatelessWidget {
 
 /// Blue section header merged with the white appliance panel.
 class _AppliancesSection extends StatelessWidget {
-  const _AppliancesSection({required this.appliances});
+  const _AppliancesSection({
+    required this.appliances,
+    required this.onAddSwitch,
+    required this.onManageSwitches,
+  });
 
   final List<_Appliance> appliances;
+  final VoidCallback onAddSwitch;
+  final VoidCallback onManageSwitches;
 
   @override
   Widget build(BuildContext context) {
@@ -1753,7 +1853,7 @@ class _AppliancesSection extends StatelessWidget {
         children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.centerLeft,
@@ -1761,23 +1861,56 @@ class _AppliancesSection extends StatelessWidget {
                 colors: [_AppPalette.primaryDark, _AppPalette.primaryLight],
               ),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Expanded(child: Divider(color: Colors.white30, thickness: 1.4)),
-                SizedBox(width: 12),
-                Icon(Icons.home_rounded, color: Colors.white, size: 24),
-                SizedBox(width: 8),
-                Text(
+                const Icon(Icons.home_rounded, color: Colors.white, size: 22),
+                const SizedBox(width: 8),
+                const Text(
                   'HOME APPLIANCES',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 15,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 1.1,
+                    letterSpacing: 1.0,
                   ),
                 ),
-                SizedBox(width: 12),
-                Expanded(child: Divider(color: Colors.white30, thickness: 1.4)),
+                const Spacer(),
+                IconButton(
+                  onPressed: onManageSwitches,
+                  icon: const Icon(
+                    Icons.tune_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                  tooltip: 'Manage switches',
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
+                  padding: EdgeInsets.zero,
+                ),
+                const SizedBox(width: 4),
+                ElevatedButton.icon(
+                  onPressed: onAddSwitch,
+                  icon: const Icon(Icons.add_rounded, size: 16),
+                  label: const Text(
+                    'Add Switch',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: _AppPalette.primary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    minimumSize: Size.zero,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -1795,15 +1928,19 @@ class _AppliancesSection extends StatelessWidget {
                 return GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  itemCount: appliances.length,
+                  itemCount: appliances.length + 1,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: crossAxisCount,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    mainAxisExtent: 116,
+                    mainAxisExtent: 126,
                   ),
-                  itemBuilder: (context, index) =>
-                      _ApplianceCard(appliance: appliances[index]),
+                  itemBuilder: (context, index) {
+                    if (index < appliances.length) {
+                      return _ApplianceCard(appliance: appliances[index]);
+                    }
+                    return _AddApplianceCard(onTap: onAddSwitch);
+                  },
                 );
               },
             ),
@@ -1864,16 +2001,18 @@ class _ApplianceCard extends StatelessWidget {
             ),
             child: InkWell(
               onTap: () => appliance.onChanged(!isOn),
+              onLongPress: appliance.onEdit,
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final compact = constraints.maxWidth < 130;
-                  final tileSize = compact ? 36.0 : 42.0;
-                  final switchWidth = compact ? 38.0 : 44.0;
-                  final stateWidth = compact ? 18.0 : 24.0;
+                  final tileSize = compact ? 34.0 : 38.0;
+                  final switchWidth = compact ? 34.0 : 40.0;
+                  final stateWidth = compact ? 16.0 : 20.0;
                   return Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
@@ -1882,7 +2021,7 @@ class _ApplianceCard extends StatelessWidget {
                               width: tileSize,
                               height: tileSize,
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(13),
+                                borderRadius: BorderRadius.circular(12),
                                 gradient: LinearGradient(
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
@@ -1910,16 +2049,31 @@ class _ApplianceCard extends StatelessWidget {
                               ),
                               child: Icon(
                                 appliance.icon,
-                                size: compact ? 20 : 23,
+                                size: compact ? 18 : 21,
                                 color: isOn
                                     ? Colors.white
                                     : _AppPalette.primary,
                               ),
                             ),
                             const Spacer(),
+                            if (appliance.onEdit != null)
+                              SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: IconButton(
+                                  onPressed: appliance.onEdit,
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 14,
+                                  ),
+                                  color: _AppPalette.inkSoft,
+                                  padding: EdgeInsets.zero,
+                                  tooltip: 'Edit switch',
+                                ),
+                              ),
                             SizedBox(
                               width: switchWidth,
-                              height: 36,
+                              height: 32,
                               child: FittedBox(
                                 fit: BoxFit.contain,
                                 child: ExcludeSemantics(
@@ -1936,13 +2090,14 @@ class _ApplianceCard extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            const SizedBox(width: 2),
                             SizedBox(
                               width: stateWidth,
                               child: Text(
                                 isOn ? 'ON' : 'OFF',
                                 maxLines: 1,
                                 style: TextStyle(
-                                  fontSize: compact ? 9 : 10.5,
+                                  fontSize: compact ? 8.5 : 9.5,
                                   fontWeight: FontWeight.w800,
                                   color: isOn
                                       ? _AppPalette.primary
@@ -1952,23 +2107,105 @@ class _ApplianceCard extends StatelessWidget {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         Text(
                           appliance.label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 14,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: _AppPalette.ink,
                           ),
                         ),
+                        if (appliance.subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 1),
+                          Text(
+                            appliance.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: _AppPalette.inkSoft,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   );
                 },
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A card shown in the grid allowing quick switch addition.
+class _AddApplianceCard extends StatelessWidget {
+  const _AddApplianceCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: _AppPalette.primary.withValues(alpha: 0.35),
+          style: BorderStyle.solid,
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: _AppPalette.primary.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _AppPalette.primary.withValues(alpha: 0.10),
+                ),
+                child: const Icon(
+                  Icons.add_rounded,
+                  color: _AppPalette.primary,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Add Switch',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: _AppPalette.primary,
+                ),
+              ),
+              const SizedBox(height: 1),
+              const Text(
+                'Preset or custom',
+                style: TextStyle(fontSize: 10, color: _AppPalette.inkSoft),
+              ),
+            ],
           ),
         ),
       ),
@@ -2126,10 +2363,21 @@ class _MenuTile extends StatelessWidget {
 
 /// Simple view model for one appliance card.
 class _Appliance {
-  const _Appliance(this.label, this.icon, this.isOn, this.onChanged);
+  const _Appliance({
+    required this.id,
+    required this.label,
+    required this.subtitle,
+    required this.icon,
+    required this.isOn,
+    required this.onChanged,
+    this.onEdit,
+  });
 
+  final String id;
   final String label;
+  final String subtitle;
   final IconData icon;
   final bool isOn;
   final ValueChanged<bool> onChanged;
+  final VoidCallback? onEdit;
 }
