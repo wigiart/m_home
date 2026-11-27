@@ -38,6 +38,7 @@ dependencies:
   syncfusion_flutter_gauges: ^21.1.35
   shared_preferences: ^2.2.2
   url_launcher: ^6.2.1
+  font_awesome_flutter: ^11.0.0
 
 dev_dependencies:
   flutter_test:

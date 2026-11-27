@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 /// Represents metadata for an appliance icon.
 class ApplianceIconInfo {
@@ -16,13 +17,13 @@ class ApplianceIconInfo {
 }
 
 /// Catalog of all available appliance icons.
-const List<ApplianceIconInfo> kApplianceIconCatalog = [
+final List<ApplianceIconInfo> kApplianceIconCatalog = [
   // Fans
   ApplianceIconInfo(
     key: 'ceiling_fan',
     label: 'Ceiling Fan',
     category: 'Fans',
-    icon: Icons.mode_fan_off_rounded,
+    icon: FontAwesomeIcons.fan.data,
   ),
   ApplianceIconInfo(
     key: 'exhaust_fan',
@@ -530,7 +531,9 @@ class ApplianceSwitch {
 
   factory ApplianceSwitch.fromJson(Map<String, dynamic> json) {
     return ApplianceSwitch(
-      id: json['id'] as String? ?? 'switch_${DateTime.now().microsecondsSinceEpoch}',
+      id:
+          json['id'] as String? ??
+          'switch_${DateTime.now().microsecondsSinceEpoch}',
       name: json['name'] as String? ?? 'Switch',
       subtitle: json['subtitle'] as String? ?? '',
       topicSuffix: json['topicSuffix'] as String? ?? 'switch',
