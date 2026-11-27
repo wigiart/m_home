@@ -765,7 +765,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     });
   }
 
-  // Quick Scenes: All Off, Night Mode, Away Mode, All On
+  // Quick Actions: All Off, Night Mode, Away Mode, All On
   void _runSceneAllOff() {
     if (client?.connectionStatus?.state != MqttConnectionState.connected) {
       _showNotConnectedSnackBar();
@@ -783,7 +783,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     _clearPendingAfterDelay();
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('All Off scene executed')));
+    ).showSnackBar(const SnackBar(content: Text('All Off applied')));
   }
 
   void _runSceneAllOn() {
@@ -803,7 +803,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     _clearPendingAfterDelay();
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('All On scene executed')));
+    ).showSnackBar(const SnackBar(content: Text('All On applied')));
   }
 
   void _runSceneNightMode() {
@@ -851,6 +851,16 @@ class _HomeDashboardState extends State<HomeDashboard> {
       const SnackBar(
         content: Text('Away Mode activated — non-essentials turned OFF'),
       ),
+    );
+  }
+
+  Future<void> _showQuickActionsSheet() {
+    return QuickActionsSheet.show(
+      context,
+      onAllOff: _runSceneAllOff,
+      onNightMode: _runSceneNightMode,
+      onAwayMode: _runSceneAwayMode,
+      onAllOn: _runSceneAllOn,
     );
   }
 
@@ -1078,13 +1088,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                   _WarningBanner(message: warningMessage),
                                   const SizedBox(height: 16),
                                 ],
-                                QuickScenesRow(
-                                  onAllOff: _runSceneAllOff,
-                                  onNightMode: _runSceneNightMode,
-                                  onAwayMode: _runSceneAwayMode,
-                                  onAllOn: _runSceneAllOn,
-                                ),
-                                const SizedBox(height: 16),
                                 _AppliancesSection(
                                   appliances: _buildAppliances(),
                                   selectedRoom: selectedRoom,
@@ -1092,6 +1095,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                       setState(() => selectedRoom = room),
                                   onAddSwitch: _showAddSwitchDialog,
                                   onManageSwitches: _showManageSwitchesSheet,
+                                  onQuickActions: _showQuickActionsSheet,
                                 ),
                               ],
                             ],
@@ -1986,6 +1990,7 @@ class _AppliancesSection extends StatelessWidget {
     required this.appliances,
     required this.onAddSwitch,
     required this.onManageSwitches,
+    required this.onQuickActions,
     required this.selectedRoom,
     required this.onRoomChanged,
   });
@@ -1993,6 +1998,7 @@ class _AppliancesSection extends StatelessWidget {
   final List<_Appliance> appliances;
   final VoidCallback onAddSwitch;
   final VoidCallback onManageSwitches;
+  final VoidCallback onQuickActions;
   final String selectedRoom;
   final ValueChanged<String> onRoomChanged;
 
@@ -2050,6 +2056,7 @@ class _AppliancesSection extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final compact = constraints.maxWidth < 320;
+                final tiny = constraints.maxWidth < 280;
                 return Row(
                   children: [
                     const Icon(
@@ -2060,16 +2067,30 @@ class _AppliancesSection extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'HOME APPLIANCES',
+                        tiny ? 'APPLIANCES' : 'HOME APPLIANCES',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 12.5,
+                          fontSize: tiny ? 11.5 : 12.0,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: compact ? 0.3 : 0.5,
+                          letterSpacing: 0.3,
                         ),
                       ),
+                    ),
+                    IconButton(
+                      onPressed: onQuickActions,
+                      icon: Icon(
+                        Icons.bolt_rounded,
+                        color: Colors.white,
+                        size: compact ? 19 : 20,
+                      ),
+                      tooltip: 'Quick actions',
+                      constraints: const BoxConstraints(
+                        minWidth: 38,
+                        minHeight: 48,
+                      ),
+                      padding: EdgeInsets.zero,
                     ),
                     IconButton(
                       onPressed: onManageSwitches,
@@ -2079,8 +2100,8 @@ class _AppliancesSection extends StatelessWidget {
                         size: compact ? 18 : 20,
                       ),
                       tooltip: 'Manage switches',
-                      constraints: BoxConstraints(
-                        minWidth: compact ? 44 : 48,
+                      constraints: const BoxConstraints(
+                        minWidth: 38,
                         minHeight: 48,
                       ),
                       padding: EdgeInsets.zero,
@@ -2111,11 +2132,11 @@ class _AppliancesSection extends StatelessWidget {
                     else
                       ElevatedButton.icon(
                         onPressed: onAddSwitch,
-                        icon: const Icon(Icons.add_rounded, size: 14),
+                        icon: const Icon(Icons.add_rounded, size: 13),
                         label: const Text(
                           'Add Switch',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 10.5,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -2123,7 +2144,7 @@ class _AppliancesSection extends StatelessWidget {
                           backgroundColor: Colors.white,
                           foregroundColor: _AppPalette.primary,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
+                            horizontal: 5,
                             vertical: 6,
                           ),
                           minimumSize: const Size(0, 48),

@@ -32,12 +32,14 @@ class ApplianceIconPickerDialog extends StatefulWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (context) => ApplianceIconPickerDialog(initialIconKey: initialIconKey),
+      builder: (context) =>
+          ApplianceIconPickerDialog(initialIconKey: initialIconKey),
     );
   }
 
   @override
-  State<ApplianceIconPickerDialog> createState() => _ApplianceIconPickerDialogState();
+  State<ApplianceIconPickerDialog> createState() =>
+      _ApplianceIconPickerDialogState();
 }
 
 class _ApplianceIconPickerDialogState extends State<ApplianceIconPickerDialog> {
@@ -63,8 +65,10 @@ class _ApplianceIconPickerDialogState extends State<ApplianceIconPickerDialog> {
 
   List<ApplianceIconInfo> get _filteredIcons {
     return kApplianceIconCatalog.where((info) {
-      final matchesCategory = _selectedCategory == 'All' || info.category == _selectedCategory;
-      final matchesSearch = _searchQuery.isEmpty ||
+      final matchesCategory =
+          _selectedCategory == 'All' || info.category == _selectedCategory;
+      final matchesSearch =
+          _searchQuery.isEmpty ||
           info.label.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           info.category.toLowerCase().contains(_searchQuery.toLowerCase());
       return matchesCategory && matchesSearch;
@@ -91,7 +95,11 @@ class _ApplianceIconPickerDialogState extends State<ApplianceIconPickerDialog> {
                       color: _LocalPalette.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.dashboard_customize_rounded, color: _LocalPalette.primary, size: 22),
+                    child: const Icon(
+                      Icons.dashboard_customize_rounded,
+                      color: _LocalPalette.primary,
+                      size: 22,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   const Column(
@@ -117,7 +125,10 @@ class _ApplianceIconPickerDialogState extends State<ApplianceIconPickerDialog> {
                   const Spacer(),
                   IconButton(
                     icon: const Icon(Icons.close_rounded),
-                    constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+                    constraints: const BoxConstraints.tightFor(
+                      width: 48,
+                      height: 48,
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -130,12 +141,22 @@ class _ApplianceIconPickerDialogState extends State<ApplianceIconPickerDialog> {
                 onChanged: (val) => setState(() => _searchQuery = val.trim()),
                 decoration: InputDecoration(
                   hintText: 'Search icons (e.g. Fan, Light, Pump)...',
-                  hintStyle: const TextStyle(fontSize: 13, color: _LocalPalette.inkSoft),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20, color: _LocalPalette.inkSoft),
+                  hintStyle: const TextStyle(
+                    fontSize: 13,
+                    color: _LocalPalette.inkSoft,
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    size: 20,
+                    color: _LocalPalette.inkSoft,
+                  ),
                   filled: true,
                   fillColor: _LocalPalette.background,
                   isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: BorderSide.none,
@@ -147,7 +168,10 @@ class _ApplianceIconPickerDialogState extends State<ApplianceIconPickerDialog> {
             SizedBox(
               height: 48,
               child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
                 scrollDirection: Axis.horizontal,
                 itemCount: _categories.length,
                 separatorBuilder: (context, index) => const SizedBox(width: 8),
@@ -160,7 +184,9 @@ class _ApplianceIconPickerDialogState extends State<ApplianceIconPickerDialog> {
                     onSelected: (_) => setState(() => _selectedCategory = cat),
                     labelStyle: TextStyle(
                       fontSize: 12,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
                       color: isSelected ? Colors.white : _LocalPalette.ink,
                     ),
                     selectedColor: _LocalPalette.primary,
@@ -168,7 +194,9 @@ class _ApplianceIconPickerDialogState extends State<ApplianceIconPickerDialog> {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(20),
                       side: BorderSide(
-                        color: isSelected ? Colors.transparent : _LocalPalette.cardBorder,
+                        color: isSelected
+                            ? Colors.transparent
+                            : _LocalPalette.cardBorder,
                       ),
                     ),
                   );
@@ -200,16 +228,22 @@ class _ApplianceIconPickerDialogState extends State<ApplianceIconPickerDialog> {
                     borderRadius: BorderRadius.circular(16),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFFEAF3FF) : Colors.white,
+                        color: isSelected
+                            ? const Color(0xFFEAF3FF)
+                            : Colors.white,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: isSelected ? _LocalPalette.primary : _LocalPalette.cardBorder,
+                          color: isSelected
+                              ? _LocalPalette.primary
+                              : _LocalPalette.cardBorder,
                           width: isSelected ? 2 : 1,
                         ),
                         boxShadow: isSelected
                             ? [
                                 BoxShadow(
-                                  color: _LocalPalette.primary.withValues(alpha: 0.2),
+                                  color: _LocalPalette.primary.withValues(
+                                    alpha: 0.2,
+                                  ),
                                   blurRadius: 8,
                                   offset: const Offset(0, 3),
                                 ),
@@ -227,18 +261,27 @@ class _ApplianceIconPickerDialogState extends State<ApplianceIconPickerDialog> {
                               shape: BoxShape.circle,
                               gradient: isSelected
                                   ? const LinearGradient(
-                                      colors: [_LocalPalette.primary, _LocalPalette.primaryLight],
+                                      colors: [
+                                        _LocalPalette.primary,
+                                        _LocalPalette.primaryLight,
+                                      ],
                                     )
                                   : LinearGradient(
                                       colors: [
-                                        _LocalPalette.primary.withValues(alpha: 0.08),
-                                        _LocalPalette.primary.withValues(alpha: 0.04),
+                                        _LocalPalette.primary.withValues(
+                                          alpha: 0.08,
+                                        ),
+                                        _LocalPalette.primary.withValues(
+                                          alpha: 0.04,
+                                        ),
                                       ],
                                     ),
                             ),
                             child: Icon(
                               item.icon,
-                              color: isSelected ? Colors.white : _LocalPalette.primary,
+                              color: isSelected
+                                  ? Colors.white
+                                  : _LocalPalette.primary,
                               size: 24,
                             ),
                           ),
@@ -250,8 +293,12 @@ class _ApplianceIconPickerDialogState extends State<ApplianceIconPickerDialog> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 10.5,
-                              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                              color: isSelected ? _LocalPalette.primary : _LocalPalette.ink,
+                              fontWeight: isSelected
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: isSelected
+                                  ? _LocalPalette.primary
+                                  : _LocalPalette.ink,
                               height: 1.1,
                             ),
                           ),
@@ -331,9 +378,15 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.initialSwitch?.name ?? '');
-    _subtitleController = TextEditingController(text: widget.initialSwitch?.subtitle ?? '');
-    _topicController = TextEditingController(text: widget.initialSwitch?.topicSuffix ?? '');
+    _nameController = TextEditingController(
+      text: widget.initialSwitch?.name ?? '',
+    );
+    _subtitleController = TextEditingController(
+      text: widget.initialSwitch?.subtitle ?? '',
+    );
+    _topicController = TextEditingController(
+      text: widget.initialSwitch?.topicSuffix ?? '',
+    );
     _iconKey = widget.initialSwitch?.iconKey ?? 'ceiling_fan';
     _room = widget.initialSwitch?.room ?? 'General';
     _isFavorite = widget.initialSwitch?.isFavorite ?? false;
@@ -359,7 +412,10 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
   }
 
   Future<void> _pickIcon() async {
-    final result = await ApplianceIconPickerDialog.show(context, initialIconKey: _iconKey);
+    final result = await ApplianceIconPickerDialog.show(
+      context,
+      initialIconKey: _iconKey,
+    );
     if (result != null) {
       setState(() => _iconKey = result);
     }
@@ -368,7 +424,9 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
 
-    final id = widget.initialSwitch?.id ?? 'switch_${DateTime.now().millisecondsSinceEpoch}';
+    final id =
+        widget.initialSwitch?.id ??
+        'switch_${DateTime.now().millisecondsSinceEpoch}';
     final result = ApplianceSwitch(
       id: id,
       name: _nameController.text.trim(),
@@ -406,7 +464,9 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
-                    _isEditing ? Icons.edit_rounded : Icons.add_circle_outline_rounded,
+                    _isEditing
+                        ? Icons.edit_rounded
+                        : Icons.add_circle_outline_rounded,
                     color: _LocalPalette.primary,
                     size: 24,
                   ),
@@ -423,7 +483,10 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                 const Spacer(),
                 IconButton(
                   icon: const Icon(Icons.close_rounded),
-                  constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 48,
+                    height: 48,
+                  ),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -443,7 +506,10 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                 ),
                 const SizedBox(width: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: _LocalPalette.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(6),
@@ -479,15 +545,21 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                       '${preset.number}. ${preset.name}',
                       style: TextStyle(
                         fontSize: 11.5,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                         color: isSelected ? Colors.white : _LocalPalette.ink,
                       ),
                     ),
-                    backgroundColor: isSelected ? _LocalPalette.primary : _LocalPalette.background,
+                    backgroundColor: isSelected
+                        ? _LocalPalette.primary
+                        : _LocalPalette.background,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                       side: BorderSide(
-                        color: isSelected ? Colors.transparent : _LocalPalette.cardBorder,
+                        color: isSelected
+                            ? Colors.transparent
+                            : _LocalPalette.cardBorder,
                       ),
                     ),
                     onPressed: () => _applyPreset(preset),
@@ -512,7 +584,10 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                     height: 52,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [_LocalPalette.primary, _LocalPalette.primaryLight],
+                        colors: [
+                          _LocalPalette.primary,
+                          _LocalPalette.primaryLight,
+                        ],
                       ),
                       borderRadius: BorderRadius.circular(14),
                       boxShadow: [
@@ -559,7 +634,10 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                     ),
                   ),
                 ],
@@ -573,7 +651,10 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
               decoration: InputDecoration(
                 labelText: 'Switch Name *',
                 hintText: 'e.g. Ceiling Fan, Water Pump, TV',
-                prefixIcon: const Icon(Icons.label_outline_rounded, color: _LocalPalette.inkSoft),
+                prefixIcon: const Icon(
+                  Icons.label_outline_rounded,
+                  color: _LocalPalette.inkSoft,
+                ),
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
@@ -586,7 +667,10 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: _LocalPalette.primary, width: 1.6),
+                  borderSide: const BorderSide(
+                    color: _LocalPalette.primary,
+                    width: 1.6,
+                  ),
                 ),
               ),
               validator: (value) {
@@ -607,20 +691,35 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                     value: kStandardRooms.contains(_room) ? _room : 'General',
                     decoration: InputDecoration(
                       labelText: 'Room / Group',
-                      prefixIcon: const Icon(Icons.room_preferences_rounded, color: _LocalPalette.inkSoft),
+                      prefixIcon: const Icon(
+                        Icons.room_preferences_rounded,
+                        color: _LocalPalette.inkSoft,
+                      ),
                       filled: true,
                       fillColor: Colors.white,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: _LocalPalette.cardBorder),
+                        borderSide: const BorderSide(
+                          color: _LocalPalette.cardBorder,
+                        ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: _LocalPalette.cardBorder),
+                        borderSide: const BorderSide(
+                          color: _LocalPalette.cardBorder,
+                        ),
                       ),
                     ),
                     items: kStandardRooms
-                        .map((r) => DropdownMenuItem(value: r, child: Text(r, style: const TextStyle(fontSize: 13.5))))
+                        .map(
+                          (r) => DropdownMenuItem(
+                            value: r,
+                            child: Text(
+                              r,
+                              style: const TextStyle(fontSize: 13.5),
+                            ),
+                          ),
+                        )
                         .toList(),
                     onChanged: (val) {
                       if (val != null) setState(() => _room = val);
@@ -633,10 +732,14 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                   child: Container(
                     height: 58,
                     decoration: BoxDecoration(
-                      color: _isFavorite ? const Color(0xFFFFF9E6) : Colors.white,
+                      color: _isFavorite
+                          ? const Color(0xFFFFF9E6)
+                          : Colors.white,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: _isFavorite ? _LocalPalette.orange : _LocalPalette.cardBorder,
+                        color: _isFavorite
+                            ? _LocalPalette.orange
+                            : _LocalPalette.cardBorder,
                       ),
                     ),
                     child: InkWell(
@@ -648,8 +751,12 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
-                              _isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-                              color: _isFavorite ? _LocalPalette.orange : _LocalPalette.inkSoft,
+                              _isFavorite
+                                  ? Icons.star_rounded
+                                  : Icons.star_border_rounded,
+                              color: _isFavorite
+                                  ? _LocalPalette.orange
+                                  : _LocalPalette.inkSoft,
                               size: 22,
                             ),
                             const SizedBox(width: 4),
@@ -658,7 +765,9 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: _isFavorite ? const Color(0xFFB45309) : _LocalPalette.inkSoft,
+                                color: _isFavorite
+                                    ? const Color(0xFFB45309)
+                                    : _LocalPalette.inkSoft,
                               ),
                             ),
                           ],
@@ -677,7 +786,10 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
               decoration: InputDecoration(
                 labelText: 'Subtitle / Note (Optional)',
                 hintText: 'e.g. Fan 1, Light 1, Master Bedroom',
-                prefixIcon: const Icon(Icons.short_text_rounded, color: _LocalPalette.inkSoft),
+                prefixIcon: const Icon(
+                  Icons.short_text_rounded,
+                  color: _LocalPalette.inkSoft,
+                ),
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
@@ -690,7 +802,10 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: _LocalPalette.primary, width: 1.6),
+                  borderSide: const BorderSide(
+                    color: _LocalPalette.primary,
+                    width: 1.6,
+                  ),
                 ),
               ),
             ),
@@ -703,11 +818,17 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
               decoration: InputDecoration(
                 labelText: 'MQTT Topic Suffix *',
                 hintText: 'e.g. fan_1, water_pump, light_1',
-                prefixIcon: const Icon(Icons.tag_rounded, color: _LocalPalette.inkSoft),
+                prefixIcon: const Icon(
+                  Icons.tag_rounded,
+                  color: _LocalPalette.inkSoft,
+                ),
                 helperText: widget.deviceId.isNotEmpty
                     ? 'Publish topic: ${widget.deviceId}/${_topicController.text.trim().isEmpty ? '<suffix>' : _topicController.text.trim()}'
                     : 'Topic: ${_topicController.text.trim()}',
-                helperStyle: const TextStyle(fontSize: 11, color: _LocalPalette.primaryDark),
+                helperStyle: const TextStyle(
+                  fontSize: 11,
+                  color: _LocalPalette.primaryDark,
+                ),
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
@@ -720,7 +841,10 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: _LocalPalette.primary, width: 1.6),
+                  borderSide: const BorderSide(
+                    color: _LocalPalette.primary,
+                    width: 1.6,
+                  ),
                 ),
               ),
               validator: (value) {
@@ -746,7 +870,10 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
               ),
               child: Text(
                 _isEditing ? 'Save Changes' : 'Add Switch',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
 
@@ -759,7 +886,9 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                     context: context,
                     builder: (ctx) => AlertDialog(
                       title: const Text('Delete Switch?'),
-                      content: Text('Are you sure you want to delete "${widget.initialSwitch?.name}"?'),
+                      content: Text(
+                        'Are you sure you want to delete "${widget.initialSwitch?.name}"?',
+                      ),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.of(ctx).pop(),
@@ -771,17 +900,25 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                             Navigator.of(context).pop();
                             widget.onDelete!();
                           },
-                          style: TextButton.styleFrom(foregroundColor: _LocalPalette.red),
+                          style: TextButton.styleFrom(
+                            foregroundColor: _LocalPalette.red,
+                          ),
                           child: const Text('Delete'),
                         ),
                       ],
                     ),
                   );
                 },
-                icon: const Icon(Icons.delete_outline_rounded, color: _LocalPalette.red),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: _LocalPalette.red,
+                ),
                 label: const Text(
                   'Delete Switch',
-                  style: TextStyle(color: _LocalPalette.red, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: _LocalPalette.red,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -864,7 +1001,8 @@ class _ManageSwitchesSheetState extends State<ManageSwitchesSheet> {
   List<ApplianceSwitch> get _filteredList {
     return widget.switches.where((item) {
       final matchesRoom = _selectedRoom == 'All' || item.room == _selectedRoom;
-      final matchesSearch = _searchQuery.isEmpty ||
+      final matchesSearch =
+          _searchQuery.isEmpty ||
           item.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           item.subtitle.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           item.room.toLowerCase().contains(_searchQuery.toLowerCase()) ||
@@ -891,7 +1029,11 @@ class _ManageSwitchesSheetState extends State<ManageSwitchesSheet> {
                   color: _LocalPalette.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.tune_rounded, color: _LocalPalette.primary, size: 22),
+                child: const Icon(
+                  Icons.tune_rounded,
+                  color: _LocalPalette.primary,
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 12),
               Column(
@@ -922,7 +1064,10 @@ class _ManageSwitchesSheetState extends State<ManageSwitchesSheet> {
                 style: TextButton.styleFrom(
                   foregroundColor: _LocalPalette.primary,
                   backgroundColor: _LocalPalette.background,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                 ),
               ),
             ],
@@ -936,12 +1081,22 @@ class _ManageSwitchesSheetState extends State<ManageSwitchesSheet> {
             onChanged: (val) => setState(() => _searchQuery = val.trim()),
             decoration: InputDecoration(
               hintText: 'Search switches by name, room, or topic...',
-              hintStyle: const TextStyle(fontSize: 13, color: _LocalPalette.inkSoft),
-              prefixIcon: const Icon(Icons.search_rounded, size: 20, color: _LocalPalette.inkSoft),
+              hintStyle: const TextStyle(
+                fontSize: 13,
+                color: _LocalPalette.inkSoft,
+              ),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                size: 20,
+                color: _LocalPalette.inkSoft,
+              ),
               filled: true,
               fillColor: _LocalPalette.background,
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 10,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide.none,
@@ -956,10 +1111,7 @@ class _ManageSwitchesSheetState extends State<ManageSwitchesSheet> {
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             scrollDirection: Axis.horizontal,
-            children: [
-              'All',
-              ...kStandardRooms,
-            ].map((room) {
+            children: ['All', ...kStandardRooms].map((room) {
               final isSelected = room == _selectedRoom;
               return Padding(
                 padding: const EdgeInsets.only(right: 6),
@@ -977,7 +1129,9 @@ class _ManageSwitchesSheetState extends State<ManageSwitchesSheet> {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18),
                     side: BorderSide(
-                      color: isSelected ? Colors.transparent : _LocalPalette.cardBorder,
+                      color: isSelected
+                          ? Colors.transparent
+                          : _LocalPalette.cardBorder,
                     ),
                   ),
                 ),
@@ -994,7 +1148,11 @@ class _ManageSwitchesSheetState extends State<ManageSwitchesSheet> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.search_off_rounded, size: 48, color: _LocalPalette.inkSoft),
+                      const Icon(
+                        Icons.search_off_rounded,
+                        size: 48,
+                        color: _LocalPalette.inkSoft,
+                      ),
                       const SizedBox(height: 12),
                       const Text('No switches match your filter'),
                       const SizedBox(height: 12),
@@ -1007,7 +1165,10 @@ class _ManageSwitchesSheetState extends State<ManageSwitchesSheet> {
                   ),
                 )
               : ReorderableListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   itemCount: filtered.length,
                   buildDefaultDragHandles: isReorderingAllowed,
                   onReorder: (oldIndex, newIndex) {
@@ -1029,7 +1190,9 @@ class _ManageSwitchesSheetState extends State<ManageSwitchesSheet> {
                         border: Border.all(color: _LocalPalette.cardBorder),
                         boxShadow: [
                           BoxShadow(
-                            color: _LocalPalette.primary.withValues(alpha: 0.04),
+                            color: _LocalPalette.primary.withValues(
+                              alpha: 0.04,
+                            ),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
@@ -1041,7 +1204,10 @@ class _ManageSwitchesSheetState extends State<ManageSwitchesSheet> {
                           height: 44,
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                              colors: [_LocalPalette.primary, _LocalPalette.primaryLight],
+                              colors: [
+                                _LocalPalette.primary,
+                                _LocalPalette.primaryLight,
+                              ],
                             ),
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -1052,19 +1218,29 @@ class _ManageSwitchesSheetState extends State<ManageSwitchesSheet> {
                             Flexible(
                               child: Text(
                                 item.name,
-                                style: const TextStyle(fontWeight: FontWeight.w700, color: _LocalPalette.ink),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: _LocalPalette.ink,
+                                ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             if (item.isFavorite) ...[
                               const SizedBox(width: 4),
-                              const Icon(Icons.star_rounded, color: _LocalPalette.orange, size: 16),
+                              const Icon(
+                                Icons.star_rounded,
+                                color: _LocalPalette.orange,
+                                size: 16,
+                              ),
                             ],
                           ],
                         ),
                         subtitle: Text(
                           '${item.room} • ${item.subtitle.isNotEmpty ? '${item.subtitle} • ' : ''}${item.fullTopic(widget.deviceId)}',
-                          style: const TextStyle(fontSize: 11, color: _LocalPalette.inkSoft),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: _LocalPalette.inkSoft,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1073,31 +1249,57 @@ class _ManageSwitchesSheetState extends State<ManageSwitchesSheet> {
                           children: [
                             // 48dp target for favorite
                             IconButton(
-                              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                              constraints: const BoxConstraints.tightFor(
+                                width: 44,
+                                height: 44,
+                              ),
                               icon: Icon(
-                                item.isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-                                color: item.isFavorite ? _LocalPalette.orange : _LocalPalette.inkSoft,
+                                item.isFavorite
+                                    ? Icons.star_rounded
+                                    : Icons.star_border_rounded,
+                                color: item.isFavorite
+                                    ? _LocalPalette.orange
+                                    : _LocalPalette.inkSoft,
                                 size: 22,
                               ),
-                              tooltip: item.isFavorite ? 'Unpin favorite' : 'Pin favorite',
+                              tooltip: item.isFavorite
+                                  ? 'Unpin favorite'
+                                  : 'Pin favorite',
                               onPressed: () => widget.onToggleFavorite(item),
                             ),
                             // 48dp target for edit
                             IconButton(
-                              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-                              icon: const Icon(Icons.edit_outlined, color: _LocalPalette.primary, size: 20),
+                              constraints: const BoxConstraints.tightFor(
+                                width: 44,
+                                height: 44,
+                              ),
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                color: _LocalPalette.primary,
+                                size: 20,
+                              ),
                               tooltip: 'Edit switch',
                               onPressed: () => widget.onEdit(item),
                             ),
                             // 48dp target for delete
                             IconButton(
-                              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-                              icon: const Icon(Icons.delete_outline_rounded, color: _LocalPalette.red, size: 20),
+                              constraints: const BoxConstraints.tightFor(
+                                width: 44,
+                                height: 44,
+                              ),
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                color: _LocalPalette.red,
+                                size: 20,
+                              ),
                               tooltip: 'Delete switch',
                               onPressed: () => widget.onDelete(item),
                             ),
                             if (isReorderingAllowed)
-                              const Icon(Icons.drag_handle_rounded, color: _LocalPalette.inkSoft),
+                              const Icon(
+                                Icons.drag_handle_rounded,
+                                color: _LocalPalette.inkSoft,
+                              ),
                           ],
                         ),
                       ),
@@ -1174,14 +1376,14 @@ class _ManageSwitchesSheetState extends State<ManageSwitchesSheet> {
   }
 }
 
-/// A horizontal row of Quick Scene buttons: All Off, Night Mode, Away Mode, All On.
-class QuickScenesRow extends StatelessWidget {
+/// Bottom sheet with one-tap actions for the whole home.
+class QuickActionsSheet extends StatelessWidget {
   final VoidCallback onAllOff;
   final VoidCallback onNightMode;
   final VoidCallback onAwayMode;
   final VoidCallback onAllOn;
 
-  const QuickScenesRow({
+  const QuickActionsSheet({
     super.key,
     required this.onAllOff,
     required this.onNightMode,
@@ -1189,81 +1391,170 @@ class QuickScenesRow extends StatelessWidget {
     required this.onAllOn,
   });
 
+  static Future<void> show(
+    BuildContext context, {
+    required VoidCallback onAllOff,
+    required VoidCallback onNightMode,
+    required VoidCallback onAwayMode,
+    required VoidCallback onAllOn,
+  }) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      builder: (sheetContext) => QuickActionsSheet(
+        onAllOff: onAllOff,
+        onNightMode: onNightMode,
+        onAwayMode: onAwayMode,
+        onAllOn: onAllOn,
+      ),
+    );
+  }
+
+  void _run(BuildContext context, VoidCallback action) {
+    HapticFeedback.selectionClick();
+    Navigator.of(context).pop();
+    action();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Padding(
-          padding: EdgeInsets.only(left: 4, bottom: 8),
-          child: Row(
-            children: [
-              Icon(Icons.flash_on_rounded, size: 16, color: _LocalPalette.primary),
-              SizedBox(width: 6),
-              Text(
-                'QUICK SCENES',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: _LocalPalette.ink,
-                  letterSpacing: 0.8,
+    return SafeArea(
+      top: false,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+        padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: _LocalPalette.ink.withValues(alpha: 0.18),
+              blurRadius: 30,
+              offset: const Offset(0, -6),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: _LocalPalette.cardBorder,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: _LocalPalette.primary.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(
+                    Icons.bolt_rounded,
+                    color: _LocalPalette.primary,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Quick Actions',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: _LocalPalette.ink,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Control the whole home in one tap',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: _LocalPalette.inkSoft,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: _QuickActionCard(
+                    icon: Icons.power_settings_new_rounded,
+                    label: 'All Off',
+                    subtitle: 'Turn off all',
+                    color: _LocalPalette.red,
+                    onTap: () => _run(context, onAllOff),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _QuickActionCard(
+                    icon: Icons.bedtime_rounded,
+                    label: 'Night Mode',
+                    subtitle: 'Lamp only',
+                    color: _LocalPalette.indigo,
+                    onTap: () => _run(context, onNightMode),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _QuickActionCard(
+                    icon: Icons.directions_walk_rounded,
+                    label: 'Away Mode',
+                    subtitle: 'Essentials',
+                    color: _LocalPalette.orange,
+                    onTap: () => _run(context, onAwayMode),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _QuickActionCard(
+                    icon: Icons.wb_sunny_rounded,
+                    label: 'All On',
+                    subtitle: 'Turn on all',
+                    color: _LocalPalette.green,
+                    onTap: () => _run(context, onAllOn),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
-        SizedBox(
-          height: 64,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              _SceneCard(
-                icon: Icons.power_settings_new_rounded,
-                label: 'All Off',
-                subtitle: 'Turn off all',
-                color: _LocalPalette.red,
-                onTap: onAllOff,
-              ),
-              const SizedBox(width: 8),
-              _SceneCard(
-                icon: Icons.bedtime_rounded,
-                label: 'Night Mode',
-                subtitle: 'Lamp only',
-                color: _LocalPalette.indigo,
-                onTap: onNightMode,
-              ),
-              const SizedBox(width: 8),
-              _SceneCard(
-                icon: Icons.directions_walk_rounded,
-                label: 'Away Mode',
-                subtitle: 'Essentials',
-                color: _LocalPalette.orange,
-                onTap: onAwayMode,
-              ),
-              const SizedBox(width: 8),
-              _SceneCard(
-                icon: Icons.wb_sunny_rounded,
-                label: 'All On',
-                subtitle: 'Turn on all',
-                color: _LocalPalette.green,
-                onTap: onAllOn,
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
 
-class _SceneCard extends StatelessWidget {
+class _QuickActionCard extends StatelessWidget {
   final IconData icon;
   final String label;
   final String subtitle;
   final Color color;
   final VoidCallback onTap;
 
-  const _SceneCard({
+  const _QuickActionCard({
     required this.icon,
     required this.label,
     required this.subtitle,
@@ -1274,60 +1565,49 @@ class _SceneCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      color: color.withValues(alpha: 0.07),
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _LocalPalette.cardBorder),
-            boxShadow: [
-              BoxShadow(
-                color: color.withValues(alpha: 0.08),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: color.withValues(alpha: 0.20)),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 38,
-                height: 38,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: color.withValues(alpha: 0.12),
+                  color: color.withValues(alpha: 0.14),
                 ),
-                child: Icon(icon, color: color, size: 20),
+                child: Icon(icon, color: color, size: 21),
               ),
-              const SizedBox(width: 10),
-              Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: _LocalPalette.ink,
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: _LocalPalette.inkSoft,
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 12),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: _LocalPalette.ink,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  color: _LocalPalette.inkSoft,
+                ),
               ),
             ],
           ),
@@ -1348,10 +1628,15 @@ class VoltageHealthDialog extends StatelessWidget {
     required this.isConnected,
   });
 
-  static Future<void> show(BuildContext context, {required double voltage, required bool isConnected}) {
+  static Future<void> show(
+    BuildContext context, {
+    required double voltage,
+    required bool isConnected,
+  }) {
     return showDialog(
       context: context,
-      builder: (context) => VoltageHealthDialog(voltage: voltage, isConnected: isConnected),
+      builder: (context) =>
+          VoltageHealthDialog(voltage: voltage, isConnected: isConnected),
     );
   }
 
@@ -1410,14 +1695,20 @@ class VoltageHealthDialog extends StatelessWidget {
                       ),
                       Text(
                         'Live home power supply',
-                        style: TextStyle(fontSize: 11.5, color: _LocalPalette.inkSoft),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: _LocalPalette.inkSoft,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close_rounded),
-                  constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 44,
+                    height: 44,
+                  ),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -1505,7 +1796,10 @@ class VoltageHealthDialog extends StatelessWidget {
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
                                 color: statusColor.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(8),
@@ -1542,7 +1836,11 @@ class VoltageHealthDialog extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.info_outline_rounded, size: 16, color: _LocalPalette.primary),
+                      Icon(
+                        Icons.info_outline_rounded,
+                        size: 16,
+                        color: _LocalPalette.primary,
+                      ),
                       SizedBox(width: 8),
                       Text(
                         'Safe Operating Guide',
@@ -1557,7 +1855,11 @@ class VoltageHealthDialog extends StatelessWidget {
                   SizedBox(height: 6),
                   Text(
                     'Standard household appliances run safest between 215V and 245V. Voltage below 200V or above 255V may damage compressor motors (AC/Fridge) and electronics.',
-                    style: TextStyle(fontSize: 11, color: _LocalPalette.inkSoft, height: 1.3),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: _LocalPalette.inkSoft,
+                      height: 1.3,
+                    ),
                   ),
                 ],
               ),
