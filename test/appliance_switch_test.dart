@@ -142,8 +142,11 @@ void main() {
       expect(find.widgetWithText(TextFormField, 'Ceiling Fan'), findsOneWidget);
       expect(find.text('Publish topic: TEST_DEV_1/fan_1'), findsOneWidget);
 
-      // Save
-      await tester.tap(find.text('Add Switch').last);
+      // Scroll the bottom sheet to make the save button visible, then tap it
+      final addSwitchButton = find.text('Add Switch').last;
+      await tester.ensureVisible(addSwitchButton);
+      await tester.pumpAndSettle();
+      await tester.tap(addSwitchButton);
       await tester.pumpAndSettle();
 
       expect(savedSwitch, isNotNull);

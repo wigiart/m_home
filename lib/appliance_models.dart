@@ -300,6 +300,16 @@ String getApplianceIconLabel(String? key) {
   return 'Standard Switch';
 }
 
+/// Predefined standard room categories.
+const List<String> kStandardRooms = [
+  'Living Room',
+  'Bedroom',
+  'Kitchen',
+  'Bathroom',
+  'Outdoor',
+  'General',
+];
+
 /// Represents one of the 15 standard appliance presets.
 class AppliancePreset {
   final int number;
@@ -307,6 +317,7 @@ class AppliancePreset {
   final String defaultSubtitle;
   final String defaultTopicSuffix;
   final String iconKey;
+  final String defaultRoom;
 
   const AppliancePreset({
     required this.number,
@@ -314,6 +325,7 @@ class AppliancePreset {
     required this.defaultSubtitle,
     required this.defaultTopicSuffix,
     required this.iconKey,
+    this.defaultRoom = 'General',
   });
 
   IconData get icon => getApplianceIcon(iconKey);
@@ -342,6 +354,7 @@ const List<AppliancePreset> k15AppliancePresets = [
     defaultSubtitle: 'Fan 1',
     defaultTopicSuffix: 'fan_1',
     iconKey: 'ceiling_fan',
+    defaultRoom: 'Living Room',
   ),
   AppliancePreset(
     number: 2,
@@ -349,6 +362,7 @@ const List<AppliancePreset> k15AppliancePresets = [
     defaultSubtitle: 'Light 1',
     defaultTopicSuffix: 'light_1',
     iconKey: 'tube_light',
+    defaultRoom: 'Living Room',
   ),
   AppliancePreset(
     number: 3,
@@ -356,6 +370,7 @@ const List<AppliancePreset> k15AppliancePresets = [
     defaultSubtitle: 'Light 2',
     defaultTopicSuffix: 'light_2',
     iconKey: 'led_bulb',
+    defaultRoom: 'Living Room',
   ),
   AppliancePreset(
     number: 4,
@@ -363,6 +378,7 @@ const List<AppliancePreset> k15AppliancePresets = [
     defaultSubtitle: 'Bedroom Light',
     defaultTopicSuffix: 'bedroom_light',
     iconKey: 'bedroom_light',
+    defaultRoom: 'Bedroom',
   ),
   AppliancePreset(
     number: 5,
@@ -370,6 +386,7 @@ const List<AppliancePreset> k15AppliancePresets = [
     defaultSubtitle: 'Hall Light',
     defaultTopicSuffix: 'hall_light',
     iconKey: 'hall_light',
+    defaultRoom: 'Living Room',
   ),
   AppliancePreset(
     number: 6,
@@ -377,6 +394,7 @@ const List<AppliancePreset> k15AppliancePresets = [
     defaultSubtitle: 'Kitchen Light',
     defaultTopicSuffix: 'kitchen_light',
     iconKey: 'kitchen_light',
+    defaultRoom: 'Kitchen',
   ),
   AppliancePreset(
     number: 7,
@@ -384,6 +402,7 @@ const List<AppliancePreset> k15AppliancePresets = [
     defaultSubtitle: 'Exhaust Fan',
     defaultTopicSuffix: 'exhaust_fan',
     iconKey: 'exhaust_fan',
+    defaultRoom: 'Kitchen',
   ),
   AppliancePreset(
     number: 8,
@@ -391,6 +410,7 @@ const List<AppliancePreset> k15AppliancePresets = [
     defaultSubtitle: 'Water Pump',
     defaultTopicSuffix: 'water_pump',
     iconKey: 'water_pump',
+    defaultRoom: 'Outdoor',
   ),
   AppliancePreset(
     number: 9,
@@ -398,6 +418,7 @@ const List<AppliancePreset> k15AppliancePresets = [
     defaultSubtitle: 'TV',
     defaultTopicSuffix: 'tv',
     iconKey: 'tv',
+    defaultRoom: 'Living Room',
   ),
   AppliancePreset(
     number: 10,
@@ -405,6 +426,7 @@ const List<AppliancePreset> k15AppliancePresets = [
     defaultSubtitle: 'AC',
     defaultTopicSuffix: 'ac',
     iconKey: 'ac',
+    defaultRoom: 'Bedroom',
   ),
   AppliancePreset(
     number: 11,
@@ -412,6 +434,7 @@ const List<AppliancePreset> k15AppliancePresets = [
     defaultSubtitle: 'Geyser',
     defaultTopicSuffix: 'geyser',
     iconKey: 'geyser',
+    defaultRoom: 'Bathroom',
   ),
   AppliancePreset(
     number: 12,
@@ -419,6 +442,7 @@ const List<AppliancePreset> k15AppliancePresets = [
     defaultSubtitle: 'Night Lamp',
     defaultTopicSuffix: 'night_lamp',
     iconKey: 'night_lamp',
+    defaultRoom: 'Bedroom',
   ),
   AppliancePreset(
     number: 13,
@@ -426,6 +450,7 @@ const List<AppliancePreset> k15AppliancePresets = [
     defaultSubtitle: 'Outdoor Light',
     defaultTopicSuffix: 'outdoor_light',
     iconKey: 'outdoor_light',
+    defaultRoom: 'Outdoor',
   ),
   AppliancePreset(
     number: 14,
@@ -433,6 +458,7 @@ const List<AppliancePreset> k15AppliancePresets = [
     defaultSubtitle: 'Decoration Light',
     defaultTopicSuffix: 'decoration_light',
     iconKey: 'decorative_light',
+    defaultRoom: 'Living Room',
   ),
   AppliancePreset(
     number: 15,
@@ -440,6 +466,7 @@ const List<AppliancePreset> k15AppliancePresets = [
     defaultSubtitle: 'Power Socket',
     defaultTopicSuffix: 'power_socket',
     iconKey: 'socket',
+    defaultRoom: 'General',
   ),
 ];
 
@@ -450,6 +477,8 @@ class ApplianceSwitch {
   final String subtitle;
   final String topicSuffix;
   final String iconKey;
+  final String room;
+  final bool isFavorite;
 
   const ApplianceSwitch({
     required this.id,
@@ -457,6 +486,8 @@ class ApplianceSwitch {
     required this.subtitle,
     required this.topicSuffix,
     required this.iconKey,
+    this.room = 'General',
+    this.isFavorite = false,
   });
 
   IconData get icon => getApplianceIcon(iconKey);
@@ -473,6 +504,8 @@ class ApplianceSwitch {
     String? subtitle,
     String? topicSuffix,
     String? iconKey,
+    String? room,
+    bool? isFavorite,
   }) {
     return ApplianceSwitch(
       id: id,
@@ -480,6 +513,8 @@ class ApplianceSwitch {
       subtitle: subtitle ?? this.subtitle,
       topicSuffix: topicSuffix ?? this.topicSuffix,
       iconKey: iconKey ?? this.iconKey,
+      room: room ?? this.room,
+      isFavorite: isFavorite ?? this.isFavorite,
     );
   }
 
@@ -489,6 +524,8 @@ class ApplianceSwitch {
     'subtitle': subtitle,
     'topicSuffix': topicSuffix,
     'iconKey': iconKey,
+    'room': room,
+    'isFavorite': isFavorite,
   };
 
   factory ApplianceSwitch.fromJson(Map<String, dynamic> json) {
@@ -498,6 +535,8 @@ class ApplianceSwitch {
       subtitle: json['subtitle'] as String? ?? '',
       topicSuffix: json['topicSuffix'] as String? ?? 'switch',
       iconKey: json['iconKey'] as String? ?? 'toggle_switch',
+      room: json['room'] as String? ?? 'General',
+      isFavorite: json['isFavorite'] as bool? ?? false,
     );
   }
 
@@ -509,6 +548,8 @@ class ApplianceSwitch {
       subtitle: preset.defaultSubtitle,
       topicSuffix: preset.defaultTopicSuffix,
       iconKey: preset.iconKey,
+      room: preset.defaultRoom,
+      isFavorite: false,
     );
   }
 }

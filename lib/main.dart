@@ -397,6 +397,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
   static const String _kSwitchesPrefKey = 'user_appliances_v1';
   List<ApplianceSwitch> switches = [];
   final Map<String, bool> switchStates = {};
+  String selectedRoom = 'All';
+  final Set<String> pendingSwitchIds = {};
 
   // Configurable MQTT settings
   String brokerAddress = '';
@@ -647,6 +649,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
           if (s.fullTopic(deviceId) == c[0].topic) {
             setState(() {
               switchStates[s.id] = isOn;
+              pendingSwitchIds.remove(s.id);
             });
           }
         }
@@ -675,23 +678,52 @@ class _HomeDashboardState extends State<HomeDashboard> {
     }
   }
 
-  /// Builds the appliance list for the dashboard grid.
+  /// Builds the appliance list for the dashboard grid with room filtering & favorites pinning.
   List<_Appliance> _buildAppliances() {
-    return switches.map((s) {
+    var list = switches;
+    if (selectedRoom == 'Favorites') {
+      list = list.where((s) => s.isFavorite).toList();
+    } else if (selectedRoom != 'All') {
+      list = list.where((s) => s.room == selectedRoom).toList();
+    }
+
+    // Pin favorites to top when on All or Room view
+    if (selectedRoom != 'Favorites') {
+      final favs = list.where((s) => s.isFavorite).toList();
+      final nonFavs = list.where((s) => !s.isFavorite).toList();
+      list = [...favs, ...nonFavs];
+    }
+
+    return list.map((s) {
       final isOn = switchStates[s.id] ?? false;
       return _Appliance(
         id: s.id,
         label: s.name,
         subtitle: s.subtitle,
+        room: s.room,
         icon: s.icon,
         isOn: isOn,
+        isFavorite: s.isFavorite,
+        isPending: pendingSwitchIds.contains(s.id),
         onChanged: (value) => _toggleSwitch(s, value),
         onEdit: () => _showEditSwitchDialog(s),
+        onToggleFavorite: () => _toggleFavorite(s),
       );
     }).toList();
   }
 
-  /// Updates the card immediately (optimistic UI) and publishes the command.
+  void _toggleFavorite(ApplianceSwitch item) {
+    setState(() {
+      final idx = switches.indexWhere((s) => s.id == item.id);
+      if (idx != -1) {
+        switches[idx] = item.copyWith(isFavorite: !item.isFavorite);
+      }
+    });
+    _saveSwitches();
+    HapticFeedback.selectionClick();
+  }
+
+  /// Updates the card immediately (optimistic UI) and publishes the command with offline check.
   void _toggleSwitch(ApplianceSwitch item, bool value) {
     if (client?.connectionStatus?.state != MqttConnectionState.connected) {
       ScaffoldMessenger.of(context)
@@ -704,9 +736,140 @@ class _HomeDashboardState extends State<HomeDashboard> {
       return;
     }
 
-    setState(() => switchStates[item.id] = value);
+    if (!isDeviceConnected) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Warning: Remote home device is offline. Command queued.',
+            ),
+            duration: Duration(seconds: 2),
+          ),
+        );
+    }
+
+    setState(() {
+      switchStates[item.id] = value;
+      pendingSwitchIds.add(item.id);
+    });
+
     _publishApplianceCommand(item.fullTopic(deviceId), value);
     HapticFeedback.selectionClick();
+
+    // Auto-clear pending state after brief feedback window if broker doesn't echo
+    Future.delayed(const Duration(milliseconds: 1400), () {
+      if (mounted) {
+        setState(() => pendingSwitchIds.remove(item.id));
+      }
+    });
+  }
+
+  // Quick Scenes: All Off, Night Mode, Away Mode, All On
+  void _runSceneAllOff() {
+    if (client?.connectionStatus?.state != MqttConnectionState.connected) {
+      _showNotConnectedSnackBar();
+      return;
+    }
+    setState(() {
+      for (final s in switches) {
+        switchStates[s.id] = false;
+        pendingSwitchIds.add(s.id);
+      }
+    });
+    for (final s in switches) {
+      _publishApplianceCommand(s.fullTopic(deviceId), false);
+    }
+    _clearPendingAfterDelay();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('All Off scene executed')));
+  }
+
+  void _runSceneAllOn() {
+    if (client?.connectionStatus?.state != MqttConnectionState.connected) {
+      _showNotConnectedSnackBar();
+      return;
+    }
+    setState(() {
+      for (final s in switches) {
+        switchStates[s.id] = true;
+        pendingSwitchIds.add(s.id);
+      }
+    });
+    for (final s in switches) {
+      _publishApplianceCommand(s.fullTopic(deviceId), true);
+    }
+    _clearPendingAfterDelay();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('All On scene executed')));
+  }
+
+  void _runSceneNightMode() {
+    if (client?.connectionStatus?.state != MqttConnectionState.connected) {
+      _showNotConnectedSnackBar();
+      return;
+    }
+    setState(() {
+      for (final s in switches) {
+        final isNightLamp =
+            s.iconKey == 'night_lamp' || s.name.toLowerCase().contains('night');
+        switchStates[s.id] = isNightLamp;
+        pendingSwitchIds.add(s.id);
+      }
+    });
+    for (final s in switches) {
+      final isNightLamp =
+          s.iconKey == 'night_lamp' || s.name.toLowerCase().contains('night');
+      _publishApplianceCommand(s.fullTopic(deviceId), isNightLamp);
+    }
+    _clearPendingAfterDelay();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Night Mode activated — Night Lamp ON')),
+    );
+  }
+
+  void _runSceneAwayMode() {
+    if (client?.connectionStatus?.state != MqttConnectionState.connected) {
+      _showNotConnectedSnackBar();
+      return;
+    }
+    setState(() {
+      for (final s in switches) {
+        final isEssential = s.iconKey == 'security' || s.iconKey == 'router';
+        switchStates[s.id] = isEssential;
+        pendingSwitchIds.add(s.id);
+      }
+    });
+    for (final s in switches) {
+      final isEssential = s.iconKey == 'security' || s.iconKey == 'router';
+      _publishApplianceCommand(s.fullTopic(deviceId), isEssential);
+    }
+    _clearPendingAfterDelay();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Away Mode activated — non-essentials turned OFF'),
+      ),
+    );
+  }
+
+  void _showNotConnectedSnackBar() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Not connected to the broker. Check your settings.'),
+        ),
+      );
+  }
+
+  void _clearPendingAfterDelay() {
+    Future.delayed(const Duration(milliseconds: 1400), () {
+      if (mounted) {
+        setState(() => pendingSwitchIds.clear());
+      }
+    });
   }
 
   void _showAddSwitchDialog() {
@@ -798,6 +961,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
             deviceId.isNotEmpty) {
           client!.unsubscribe(topic);
         }
+      },
+      onToggleFavorite: (item) {
+        _toggleFavorite(item);
       },
       onAdd: () {
         Navigator.of(context).pop();
@@ -897,6 +1063,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                   isConnected: isConnected,
                                   isDeviceConnected: isDeviceConnected,
                                   voltage: voltage,
+                                  onTapVoltage: () => VoltageHealthDialog.show(
+                                    context,
+                                    voltage: voltage,
+                                    isConnected: isConnected,
+                                  ),
                                 ),
                                 const SizedBox(height: 16),
                                 _HeroBanner(
@@ -907,8 +1078,18 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                   _WarningBanner(message: warningMessage),
                                   const SizedBox(height: 16),
                                 ],
+                                QuickScenesRow(
+                                  onAllOff: _runSceneAllOff,
+                                  onNightMode: _runSceneNightMode,
+                                  onAwayMode: _runSceneAwayMode,
+                                  onAllOn: _runSceneAllOn,
+                                ),
+                                const SizedBox(height: 16),
                                 _AppliancesSection(
                                   appliances: _buildAppliances(),
+                                  selectedRoom: selectedRoom,
+                                  onRoomChanged: (room) =>
+                                      setState(() => selectedRoom = room),
                                   onAddSwitch: _showAddSwitchDialog,
                                   onManageSwitches: _showManageSwitchesSheet,
                                 ),
@@ -1379,14 +1560,26 @@ class _StatusRow extends StatelessWidget {
     required this.isConnected,
     required this.isDeviceConnected,
     required this.voltage,
+    this.onTapVoltage,
   });
 
   final bool isConnected;
   final bool isDeviceConnected;
   final double voltage;
+  final VoidCallback? onTapVoltage;
+
+  Color _voltageColor(double v) {
+    if (v == 0) return _AppPalette.inkSoft;
+    if (v >= 215 && v <= 245) return _AppPalette.green;
+    if ((v >= 200 && v < 215) || (v > 245 && v <= 255))
+      return _AppPalette.orange;
+    return _AppPalette.red;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final vColor = _voltageColor(voltage);
+
     return Row(
       children: [
         Expanded(
@@ -1413,9 +1606,10 @@ class _StatusRow extends StatelessWidget {
           child: _StatusCard(
             icon: Icons.bolt_rounded,
             label: 'Voltage',
-            value: '${voltage.toStringAsFixed(1)} V',
-            color: _AppPalette.orange,
+            value: voltage > 0 ? '${voltage.toStringAsFixed(1)} V' : '-- V',
+            color: vColor,
             active: true,
+            onTap: onTapVoltage,
           ),
         ),
       ],
@@ -1430,6 +1624,7 @@ class _StatusCard extends StatelessWidget {
     required this.value,
     required this.color,
     required this.active,
+    this.onTap,
   });
 
   final IconData icon;
@@ -1437,105 +1632,125 @@ class _StatusCard extends StatelessWidget {
   final String value;
   final Color color;
   final bool active;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final content = Container(
+      height: 80,
+      padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1B4F9C).withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [color, Color.lerp(color, Colors.white, 0.25)!],
+                    ),
+                    borderRadius: BorderRadius.circular(9),
+                    boxShadow: [
+                      BoxShadow(
+                        color: color.withValues(alpha: 0.30),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Icon(icon, color: Colors.white, size: 18),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: _AppPalette.ink,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          value,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: color,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (onTap != null)
+                  const Icon(
+                    Icons.speed_rounded,
+                    size: 14,
+                    color: Color(0xFFB0C0D4),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 7),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            height: 3.5,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: active ? 1 : 0.30),
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+        ],
+      ),
+    );
+
     return Semantics(
       container: true,
       label: '$label: $value',
-      child: Container(
-        height: 80,
-        padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF1B4F9C).withValues(alpha: 0.08),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Column(
-          children: [
-            Expanded(
-              child: Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [color, Color.lerp(color, Colors.white, 0.25)!],
-                      ),
-                      borderRadius: BorderRadius.circular(9),
-                      boxShadow: [
-                        BoxShadow(
-                          color: color.withValues(alpha: 0.30),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Icon(icon, color: Colors.white, size: 18),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: _AppPalette.ink,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            value,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: color,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+      button: onTap != null,
+      child: onTap != null
+          ? Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(16),
+                child: content,
               ),
-            ),
-            const SizedBox(height: 7),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              height: 3.5,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: active ? 1 : 0.30),
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-          ],
-        ),
-      ),
+            )
+          : content,
     );
   }
 }
@@ -1544,61 +1759,78 @@ class _StatusCard extends StatelessWidget {
 class _HeroBanner extends StatelessWidget {
   const _HeroBanner({required this.isDeviceConnected});
 
+  static const String _heroAsset = 'assets/images/smart_home_hero.jpg';
+
   final bool isDeviceConnected;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 178,
+      height: 188,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFE4EFFF), Color(0xFFF7FBFF)],
-        ),
-        border: Border.all(color: Colors.white, width: 1.5),
+        color: const Color(0xFF0B2B5B),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF1B4F9C).withValues(alpha: 0.10),
+            color: const Color(0xFF1B4F9C).withValues(alpha: 0.22),
             blurRadius: 26,
             offset: const Offset(0, 12),
           ),
         ],
       ),
       child: Stack(
+        fit: StackFit.expand,
         children: [
-          Positioned(
-            right: -40,
-            top: -60,
-            child: Container(
-              width: 210,
-              height: 210,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFFBFDBFE).withValues(alpha: 0.45),
-              ),
-            ),
+          // Full-bleed hero photo; falls back to a vector house if missing.
+          Image.asset(
+            _heroAsset,
+            fit: BoxFit.cover,
+            alignment: Alignment.centerRight,
+            errorBuilder: (context, error, stackTrace) {
+              return const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF0B2B5B), Color(0xFF2C6FC4)],
+                  ),
+                ),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: EdgeInsets.only(right: 24),
+                    child: Icon(
+                      Icons.house_rounded,
+                      size: 104,
+                      color: Colors.white24,
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
-          Positioned(
-            right: 60,
-            bottom: -70,
-            child: Container(
-              width: 170,
-              height: 170,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.70),
+          // Blue scrim keeps the copy readable over the photo.
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  Color(0xF20A2A57),
+                  Color(0xC40A2A57),
+                  Color(0x000A2A57),
+                ],
+                stops: [0.0, 0.55, 0.95],
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 10, 16),
+            padding: const EdgeInsets.fromLTRB(20, 16, 14, 16),
             child: Row(
               children: [
                 Expanded(
-                  flex: 6,
+                  flex: 7,
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1612,7 +1844,7 @@ class _HeroBanner extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 27,
                             fontWeight: FontWeight.w900,
-                            color: _AppPalette.ink,
+                            color: Colors.white,
                             letterSpacing: -0.6,
                             height: 1.05,
                           ),
@@ -1628,7 +1860,7 @@ class _HeroBanner extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF3F6FA8),
+                            color: Color(0xFFD6E6FF),
                             letterSpacing: 0.2,
                           ),
                         ),
@@ -1638,7 +1870,7 @@ class _HeroBanner extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Expanded(flex: 4, child: _HouseIllustration()),
+                const Spacer(flex: 3),
               ],
             ),
           ),
@@ -1655,13 +1887,13 @@ class _OnlinePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isOnline ? _AppPalette.green : _AppPalette.red;
+    final color = isOnline ? const Color(0xFF4ADE80) : const Color(0xFFFCA5A5);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: Colors.white.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: color.withValues(alpha: 0.22)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1674,87 +1906,14 @@ class _OnlinePill extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             isOnline ? 'System online' : 'System offline',
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w700,
-              color: color,
+              color: Colors.white,
             ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _HouseIllustration extends StatelessWidget {
-  const _HouseIllustration();
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = constraints.maxWidth < constraints.maxHeight
-            ? constraints.maxWidth
-            : constraints.maxHeight;
-        return Stack(
-          fit: StackFit.expand,
-          alignment: Alignment.center,
-          children: [
-            Center(
-              child: Container(
-                width: size * 0.92,
-                height: size * 0.92,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      Colors.white.withValues(alpha: 0.95),
-                      Colors.white.withValues(alpha: 0.0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: 2,
-              child: Container(
-                width: size * 0.70,
-                height: size * 0.09,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF93C5FD).withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.all(
-                    Radius.elliptical(size * 0.35, size * 0.045),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: size * 0.02,
-              child: Icon(
-                Icons.wifi_rounded,
-                color: _AppPalette.primary,
-                size: size * 0.24,
-              ),
-            ),
-            Positioned(
-              bottom: size * 0.05,
-              child: ShaderMask(
-                blendMode: BlendMode.srcIn,
-                shaderCallback: (rect) => const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF1D4ED8), Color(0xFF60A5FA)],
-                ).createShader(rect),
-                child: Icon(
-                  Icons.house_rounded,
-                  size: size * 0.72,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
     );
   }
 }
@@ -1827,11 +1986,37 @@ class _AppliancesSection extends StatelessWidget {
     required this.appliances,
     required this.onAddSwitch,
     required this.onManageSwitches,
+    required this.selectedRoom,
+    required this.onRoomChanged,
   });
 
   final List<_Appliance> appliances;
   final VoidCallback onAddSwitch;
   final VoidCallback onManageSwitches;
+  final String selectedRoom;
+  final ValueChanged<String> onRoomChanged;
+
+  static const _rooms = [
+    'All',
+    'Favorites',
+    'Living Room',
+    'Bedroom',
+    'Kitchen',
+    'Bathroom',
+    'Outdoor',
+    'General',
+  ];
+
+  static const _roomIcons = <String, IconData>{
+    'All': Icons.apps_rounded,
+    'Favorites': Icons.star_rounded,
+    'Living Room': Icons.weekend_rounded,
+    'Bedroom': Icons.bed_rounded,
+    'Kitchen': Icons.kitchen_rounded,
+    'Bathroom': Icons.bathtub_rounded,
+    'Outdoor': Icons.yard_rounded,
+    'General': Icons.category_rounded,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -1851,6 +2036,7 @@ class _AppliancesSection extends StatelessWidget {
       ),
       child: Column(
         children: [
+          // ── Header banner ──
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1861,89 +2047,189 @@ class _AppliancesSection extends StatelessWidget {
                 colors: [_AppPalette.primaryDark, _AppPalette.primaryLight],
               ),
             ),
-            child: Row(
-              children: [
-                const Icon(Icons.home_rounded, color: Colors.white, size: 22),
-                const SizedBox(width: 8),
-                const Text(
-                  'HOME APPLIANCES',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.0,
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  onPressed: onManageSwitches,
-                  icon: const Icon(
-                    Icons.tune_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                  tooltip: 'Manage switches',
-                  constraints: const BoxConstraints(
-                    minWidth: 36,
-                    minHeight: 36,
-                  ),
-                  padding: EdgeInsets.zero,
-                ),
-                const SizedBox(width: 4),
-                ElevatedButton.icon(
-                  onPressed: onAddSwitch,
-                  icon: const Icon(Icons.add_rounded, size: 16),
-                  label: const Text(
-                    'Add Switch',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: _AppPalette.primary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 320;
+                return Row(
+                  children: [
+                    const Icon(
+                      Icons.home_rounded,
+                      color: Colors.white,
+                      size: 22,
                     ),
-                    minimumSize: Size.zero,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'HOME APPLIANCES',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: compact ? 0.3 : 0.5,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ],
+                    IconButton(
+                      onPressed: onManageSwitches,
+                      icon: Icon(
+                        Icons.tune_rounded,
+                        color: Colors.white,
+                        size: compact ? 18 : 20,
+                      ),
+                      tooltip: 'Manage switches',
+                      constraints: BoxConstraints(
+                        minWidth: compact ? 44 : 48,
+                        minHeight: 48,
+                      ),
+                      padding: EdgeInsets.zero,
+                    ),
+                    SizedBox(width: compact ? 0 : 4),
+                    if (compact)
+                      Tooltip(
+                        message: 'Add Switch',
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: ElevatedButton(
+                            onPressed: onAddSwitch,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: _AppPalette.primary,
+                              padding: EdgeInsets.zero,
+                              minimumSize: Size.zero,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: const Icon(Icons.add_rounded, size: 20),
+                          ),
+                        ),
+                      )
+                    else
+                      ElevatedButton.icon(
+                        onPressed: onAddSwitch,
+                        icon: const Icon(Icons.add_rounded, size: 14),
+                        label: const Text(
+                          'Add Switch',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: _AppPalette.primary,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                          minimumSize: const Size(0, 48),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
+          // ── Room filter chips ──
+          Container(
+            width: double.infinity,
+            color: const Color(0xFFF6F9FF),
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: _rooms.map((room) {
+                  final isSelected = selectedRoom == room;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: FilterChip(
+                      avatar: Icon(
+                        _roomIcons[room] ?? Icons.category_rounded,
+                        size: 16,
+                        color: isSelected ? Colors.white : _AppPalette.primary,
+                      ),
+                      label: Text(room),
+                      selected: isSelected,
+                      onSelected: (_) => onRoomChanged(room),
+                      selectedColor: _AppPalette.primary,
+                      backgroundColor: Colors.white,
+                      checkmarkColor: Colors.white,
+                      labelStyle: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isSelected ? Colors.white : _AppPalette.ink,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(
+                          color: isSelected
+                              ? _AppPalette.primary
+                              : _AppPalette.cardBorder,
+                        ),
+                      ),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+          // ── Grid ──
           Container(
             width: double.infinity,
             color: Colors.white,
             padding: const EdgeInsets.all(14),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final crossAxisCount = constraints.maxWidth >= 860
-                    ? 4
-                    : constraints.maxWidth >= 560
-                    ? 3
-                    : 2;
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: appliances.length + 1,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: crossAxisCount,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    mainAxisExtent: 126,
+            child: appliances.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Center(
+                      child: Text(
+                        selectedRoom == 'Favorites'
+                            ? 'No favorites yet — tap ★ on a card'
+                            : 'No switches in $selectedRoom',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: _AppPalette.inkSoft,
+                        ),
+                      ),
+                    ),
+                  )
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      final crossAxisCount = constraints.maxWidth >= 860
+                          ? 4
+                          : constraints.maxWidth >= 560
+                          ? 3
+                          : 2;
+                      return GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: appliances.length + 1,
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: crossAxisCount,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          mainAxisExtent: 136,
+                        ),
+                        itemBuilder: (context, index) {
+                          if (index < appliances.length) {
+                            return _ApplianceCard(appliance: appliances[index]);
+                          }
+                          return _AddApplianceCard(onTap: onAddSwitch);
+                        },
+                      );
+                    },
                   ),
-                  itemBuilder: (context, index) {
-                    if (index < appliances.length) {
-                      return _ApplianceCard(appliance: appliances[index]);
-                    }
-                    return _AddApplianceCard(onTap: onAddSwitch);
-                  },
-                );
-              },
-            ),
           ),
         ],
       ),
@@ -1959,6 +2245,7 @@ class _ApplianceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isOn = appliance.isOn;
+    final isPending = appliance.isPending;
 
     return Semantics(
       button: true,
@@ -2007,13 +2294,13 @@ class _ApplianceCard extends StatelessWidget {
                   final compact = constraints.maxWidth < 130;
                   final tileSize = compact ? 34.0 : 38.0;
                   final switchWidth = compact ? 34.0 : 40.0;
-                  final stateWidth = compact ? 16.0 : 20.0;
                   return Padding(
                     padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // ── Icon row + actions ──
                         Row(
                           children: [
                             AnimatedContainer(
@@ -2056,10 +2343,33 @@ class _ApplianceCard extends StatelessWidget {
                               ),
                             ),
                             const Spacer(),
+                            // Favorite star
+                            if (appliance.onToggleFavorite != null)
+                              SizedBox(
+                                width: 28,
+                                height: 28,
+                                child: IconButton(
+                                  onPressed: appliance.onToggleFavorite,
+                                  icon: Icon(
+                                    appliance.isFavorite
+                                        ? Icons.star_rounded
+                                        : Icons.star_outline_rounded,
+                                    size: 16,
+                                  ),
+                                  color: appliance.isFavorite
+                                      ? const Color(0xFFFFA726)
+                                      : _AppPalette.inkSoft,
+                                  padding: EdgeInsets.zero,
+                                  tooltip: appliance.isFavorite
+                                      ? 'Remove from favorites'
+                                      : 'Add to favorites',
+                                ),
+                              ),
+                            // Edit button
                             if (appliance.onEdit != null)
                               SizedBox(
-                                width: 24,
-                                height: 24,
+                                width: 28,
+                                height: 28,
                                 child: IconButton(
                                   onPressed: appliance.onEdit,
                                   icon: const Icon(
@@ -2071,66 +2381,107 @@ class _ApplianceCard extends StatelessWidget {
                                   tooltip: 'Edit switch',
                                 ),
                               ),
-                            SizedBox(
-                              width: switchWidth,
-                              height: 32,
-                              child: FittedBox(
-                                fit: BoxFit.contain,
-                                child: ExcludeSemantics(
-                                  child: Switch(
-                                    value: isOn,
-                                    onChanged: appliance.onChanged,
-                                    activeThumbColor: Colors.white,
-                                    activeTrackColor: _AppPalette.primary,
-                                    inactiveThumbColor: Colors.white,
-                                    inactiveTrackColor: const Color(0xFF9AA9BF),
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            SizedBox(
-                              width: stateWidth,
-                              child: Text(
-                                isOn ? 'ON' : 'OFF',
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontSize: compact ? 8.5 : 9.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: isOn
-                                      ? _AppPalette.primary
-                                      : const Color(0xFF7A8BA3),
-                                ),
-                              ),
-                            ),
                           ],
                         ),
                         const SizedBox(height: 6),
-                        Text(
-                          appliance.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: _AppPalette.ink,
-                          ),
-                        ),
-                        if (appliance.subtitle.isNotEmpty) ...[
-                          const SizedBox(height: 1),
-                          Text(
-                            appliance.subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              color: _AppPalette.inkSoft,
-                              fontWeight: FontWeight.w500,
+                        // ── Switch row ──
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    appliance.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: _AppPalette.ink,
+                                    ),
+                                  ),
+                                  if (appliance.subtitle.isNotEmpty ||
+                                      appliance.room != 'General') ...[
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      appliance.room != 'General'
+                                          ? '${appliance.room} · ${appliance.subtitle}'
+                                          : appliance.subtitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        color: _AppPalette.inkSoft,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            // Pending indicator or switch
+                            if (isPending)
+                              const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    _AppPalette.primary,
+                                  ),
+                                ),
+                              )
+                            else
+                              SizedBox(
+                                width: switchWidth,
+                                height: 32,
+                                child: FittedBox(
+                                  fit: BoxFit.contain,
+                                  child: ExcludeSemantics(
+                                    child: Switch(
+                                      value: isOn,
+                                      onChanged: appliance.onChanged,
+                                      activeThumbColor: Colors.white,
+                                      activeTrackColor: _AppPalette.primary,
+                                      inactiveThumbColor: Colors.white,
+                                      inactiveTrackColor: const Color(
+                                        0xFF9AA9BF,
+                                      ),
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(width: 2),
+                            SizedBox(
+                              width: 22,
+                              child: isPending
+                                  ? const Text(
+                                      '...',
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w700,
+                                        color: _AppPalette.inkSoft,
+                                      ),
+                                    )
+                                  : Text(
+                                      isOn ? 'ON' : 'OFF',
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: isOn
+                                            ? _AppPalette.primary
+                                            : const Color(0xFF7A8BA3),
+                                      ),
+                                    ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   );
@@ -2370,14 +2721,22 @@ class _Appliance {
     required this.icon,
     required this.isOn,
     required this.onChanged,
+    this.room = 'General',
+    this.isFavorite = false,
+    this.isPending = false,
     this.onEdit,
+    this.onToggleFavorite,
   });
 
   final String id;
   final String label;
   final String subtitle;
+  final String room;
   final IconData icon;
   final bool isOn;
+  final bool isFavorite;
+  final bool isPending;
   final ValueChanged<bool> onChanged;
   final VoidCallback? onEdit;
+  final VoidCallback? onToggleFavorite;
 }
