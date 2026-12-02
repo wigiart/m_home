@@ -2055,8 +2055,15 @@ class _AppliancesSection extends StatelessWidget {
             ),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final compact = constraints.maxWidth < 320;
-                final tiny = constraints.maxWidth < 280;
+                final width = constraints.maxWidth;
+                final compact = width < 360;
+                final tiny = width < 280;
+                // Only drop the "Add Switch" label on very narrow / heavily
+                // scaled layouts, where the header would otherwise not fit.
+                final scaledLabel = MediaQuery.textScalerOf(
+                  context,
+                ).scale(10.5).clamp(10.5, 21.0);
+                final iconOnlyAddButton = width < 150 + scaledLabel * 5.2;
                 return Row(
                   children: [
                     const Icon(
@@ -2086,8 +2093,8 @@ class _AppliancesSection extends StatelessWidget {
                         size: compact ? 19 : 20,
                       ),
                       tooltip: 'Quick actions',
-                      constraints: const BoxConstraints(
-                        minWidth: 38,
+                      constraints: BoxConstraints(
+                        minWidth: compact ? 34 : 38,
                         minHeight: 48,
                       ),
                       padding: EdgeInsets.zero,
@@ -2100,19 +2107,19 @@ class _AppliancesSection extends StatelessWidget {
                         size: compact ? 18 : 20,
                       ),
                       tooltip: 'Manage switches',
-                      constraints: const BoxConstraints(
-                        minWidth: 38,
+                      constraints: BoxConstraints(
+                        minWidth: compact ? 34 : 38,
                         minHeight: 48,
                       ),
                       padding: EdgeInsets.zero,
                     ),
-                    SizedBox(width: compact ? 0 : 4),
-                    if (compact)
+                    SizedBox(width: compact ? 2 : 4),
+                    if (iconOnlyAddButton)
                       Tooltip(
                         message: 'Add Switch',
                         child: SizedBox(
-                          width: 44,
-                          height: 44,
+                          width: 42,
+                          height: 42,
                           child: ElevatedButton(
                             onPressed: onAddSwitch,
                             style: ElevatedButton.styleFrom(
@@ -2132,9 +2139,11 @@ class _AppliancesSection extends StatelessWidget {
                     else
                       ElevatedButton.icon(
                         onPressed: onAddSwitch,
-                        icon: const Icon(Icons.add_rounded, size: 13),
+                        icon: Icon(Icons.add_rounded, size: compact ? 14 : 13),
                         label: const Text(
                           'Add Switch',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
@@ -2143,11 +2152,11 @@ class _AppliancesSection extends StatelessWidget {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
                           foregroundColor: _AppPalette.primary,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 6,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compact ? 6 : 5,
+                            vertical: compact ? 4 : 6,
                           ),
-                          minimumSize: const Size(0, 48),
+                          minimumSize: Size(0, compact ? 42 : 48),
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
@@ -2232,6 +2241,23 @@ class _AppliancesSection extends StatelessWidget {
                           : constraints.maxWidth >= 560
                           ? 3
                           : 2;
+                      // Keep the card tall enough for its icon, two text lines
+                      // and the switch row at the device's font size.
+                      final textScaler = MediaQuery.textScalerOf(context);
+                      final labelSize = textScaler.scale(13);
+                      final subtitleSize = textScaler.scale(10);
+                      final actionSize = textScaler.scale(10.5);
+                      final actionExtra = (actionSize * 1.3 + 8 - 30).clamp(
+                        0.0,
+                        80.0,
+                      );
+                      final cardExtent =
+                          (112.0 +
+                                  labelSize * 1.3 +
+                                  subtitleSize * 1.3 +
+                                  actionExtra)
+                              .clamp(144.0, 520.0)
+                              .toDouble();
                       return GridView.builder(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
@@ -2240,7 +2266,7 @@ class _AppliancesSection extends StatelessWidget {
                           crossAxisCount: crossAxisCount,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
-                          mainAxisExtent: 136,
+                          mainAxisExtent: cardExtent,
                         ),
                         itemBuilder: (context, index) {
                           if (index < appliances.length) {
@@ -2267,6 +2293,28 @@ class _ApplianceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isOn = appliance.isOn;
     final isPending = appliance.isPending;
+    final favoriteButton = appliance.onToggleFavorite == null
+        ? null
+        : SizedBox(
+            width: 28,
+            height: 28,
+            child: IconButton(
+              onPressed: appliance.onToggleFavorite,
+              icon: Icon(
+                appliance.isFavorite
+                    ? Icons.star_rounded
+                    : Icons.star_outline_rounded,
+                size: 16,
+              ),
+              color: appliance.isFavorite
+                  ? const Color(0xFFFFA726)
+                  : _AppPalette.inkSoft,
+              padding: EdgeInsets.zero,
+              tooltip: appliance.isFavorite
+                  ? 'Remove from favorites'
+                  : 'Add to favorites',
+            ),
+          );
 
     return Semantics(
       button: true,
@@ -2279,9 +2327,9 @@ class _ApplianceCard extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: isOn
-                  ? _AppPalette.primary.withValues(alpha: 0.20)
+                  ? _AppPalette.primary.withValues(alpha: 0.14)
                   : const Color(0xFF1B4F9C).withValues(alpha: 0.06),
-              blurRadius: isOn ? 16 : 10,
+              blurRadius: isOn ? 14 : 10,
               offset: const Offset(0, 5),
             ),
           ],
@@ -2296,12 +2344,12 @@ class _ApplianceCard extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: isOn
-                    ? [const Color(0xFFEAF3FF), const Color(0xFFD9E9FF)]
+                    ? [const Color(0xFFF6FBFF), const Color(0xFFE8F3FF)]
                     : [Colors.white, const Color(0xFFF4F8FF)],
               ),
               border: Border.all(
                 color: isOn
-                    ? _AppPalette.primary.withValues(alpha: 0.45)
+                    ? _AppPalette.primary.withValues(alpha: 0.30)
                     : _AppPalette.cardBorder,
                 width: 1.2,
               ),
@@ -2321,8 +2369,9 @@ class _ApplianceCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // ── Icon row + actions ──
+                        // ── Identity row: icon, name, favorite ──
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             AnimatedContainer(
                               duration: const Duration(milliseconds: 220),
@@ -2364,142 +2413,157 @@ class _ApplianceCard extends StatelessWidget {
                               ),
                             ),
                             const Spacer(),
-                            // Favorite star
-                            if (appliance.onToggleFavorite != null)
-                              SizedBox(
-                                width: 28,
-                                height: 28,
-                                child: IconButton(
-                                  onPressed: appliance.onToggleFavorite,
-                                  icon: Icon(
-                                    appliance.isFavorite
-                                        ? Icons.star_rounded
-                                        : Icons.star_outline_rounded,
-                                    size: 16,
-                                  ),
-                                  color: appliance.isFavorite
-                                      ? const Color(0xFFFFA726)
-                                      : _AppPalette.inkSoft,
-                                  padding: EdgeInsets.zero,
-                                  tooltip: appliance.isFavorite
-                                      ? 'Remove from favorites'
-                                      : 'Add to favorites',
-                                ),
-                              ),
-                            // Edit button
-                            if (appliance.onEdit != null)
-                              SizedBox(
-                                width: 28,
-                                height: 28,
-                                child: IconButton(
-                                  onPressed: appliance.onEdit,
-                                  icon: const Icon(
-                                    Icons.edit_outlined,
-                                    size: 14,
-                                  ),
-                                  color: _AppPalette.inkSoft,
-                                  padding: EdgeInsets.zero,
-                                  tooltip: 'Edit switch',
-                                ),
-                              ),
+                            ?favoriteButton,
                           ],
                         ),
                         const SizedBox(height: 6),
-                        // ── Switch row ──
+                        Text(
+                          appliance.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: _AppPalette.ink,
+                          ),
+                        ),
+                        if (appliance.subtitle.isNotEmpty ||
+                            appliance.room != 'General') ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            appliance.room != 'General'
+                                ? '${appliance.room} · ${appliance.subtitle}'
+                                : appliance.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: _AppPalette.inkSoft,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        // ── Action row: edit on the left, power on the right ──
                         Row(
                           children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    appliance.label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: _AppPalette.ink,
-                                    ),
-                                  ),
-                                  if (appliance.subtitle.isNotEmpty ||
-                                      appliance.room != 'General') ...[
-                                    const SizedBox(height: 1),
-                                    Text(
-                                      appliance.room != 'General'
-                                          ? '${appliance.room} · ${appliance.subtitle}'
-                                          : appliance.subtitle,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 10,
+                            if (appliance.onEdit != null)
+                              compact
+                                  ? SizedBox(
+                                      width: 30,
+                                      height: 30,
+                                      child: IconButton(
+                                        onPressed: appliance.onEdit,
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          size: 15,
+                                        ),
                                         color: _AppPalette.inkSoft,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            // Pending indicator or switch
-                            if (isPending)
-                              const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    _AppPalette.primary,
-                                  ),
-                                ),
-                              )
-                            else
-                              SizedBox(
-                                width: switchWidth,
-                                height: 32,
-                                child: FittedBox(
-                                  fit: BoxFit.contain,
-                                  child: ExcludeSemantics(
-                                    child: Switch(
-                                      value: isOn,
-                                      onChanged: appliance.onChanged,
-                                      activeThumbColor: Colors.white,
-                                      activeTrackColor: _AppPalette.primary,
-                                      inactiveThumbColor: Colors.white,
-                                      inactiveTrackColor: const Color(
-                                        0xFF9AA9BF,
-                                      ),
-                                      materialTapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            const SizedBox(width: 2),
-                            SizedBox(
-                              width: 22,
-                              child: isPending
-                                  ? const Text(
-                                      '...',
-                                      maxLines: 1,
-                                      style: TextStyle(
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w700,
-                                        color: _AppPalette.inkSoft,
+                                        padding: EdgeInsets.zero,
+                                        tooltip: 'Edit switch',
                                       ),
                                     )
-                                  : Text(
-                                      isOn ? 'ON' : 'OFF',
-                                      maxLines: 1,
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: isOn
-                                            ? _AppPalette.primary
-                                            : const Color(0xFF7A8BA3),
+                                  : TextButton.icon(
+                                      onPressed: appliance.onEdit,
+                                      icon: const Icon(
+                                        Icons.edit_outlined,
+                                        size: 14,
+                                      ),
+                                      label: const Text(
+                                        'Edit',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: _AppPalette.inkSoft,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 4,
+                                        ),
+                                        minimumSize: const Size(0, 30),
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
                                       ),
                                     ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (isPending) ...[
+                                        const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            valueColor:
+                                                AlwaysStoppedAnimation<Color>(
+                                                  _AppPalette.primary,
+                                                ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        const Text(
+                                          '...',
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w700,
+                                            color: _AppPalette.inkSoft,
+                                          ),
+                                        ),
+                                      ] else ...[
+                                        SizedBox(
+                                          width: switchWidth,
+                                          height: 30,
+                                          child: FittedBox(
+                                            fit: BoxFit.contain,
+                                            child: ExcludeSemantics(
+                                              child: Switch(
+                                                value: isOn,
+                                                onChanged: appliance.onChanged,
+                                                activeThumbColor: Colors.white,
+                                                activeTrackColor:
+                                                    _AppPalette.primary,
+                                                inactiveThumbColor:
+                                                    Colors.white,
+                                                inactiveTrackColor: const Color(
+                                                  0xFF9AA9BF,
+                                                ),
+                                                materialTapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        SizedBox(
+                                          width: 22,
+                                          child: Text(
+                                            isOn ? 'ON' : 'OFF',
+                                            maxLines: 1,
+                                            style: TextStyle(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: isOn
+                                                  ? _AppPalette.primary
+                                                  : const Color(0xFF7A8BA3),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
                           ],
                         ),

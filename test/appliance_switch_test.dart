@@ -154,6 +154,89 @@ void main() {
     );
 
     testWidgets(
+      'ApplianceIconPickerDialog fits a small phone with large text',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.5)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => ApplianceIconPickerDialog.show(context),
+                  child: const Text('Open Picker'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Picker'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Select Appliance Icon'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        // Scroll the grid so more tiles get laid out and verified.
+        await tester.drag(find.byType(GridView), const Offset(0, -500));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'ManageSwitchesSheet header and rows fit a small phone with large text',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final switches = [
+          ApplianceSwitch.fromPreset(k15AppliancePresets.first, 'switch_1'),
+          ApplianceSwitch.fromPreset(k15AppliancePresets[1], 'switch_2'),
+        ];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.5)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: ManageSwitchesSheet(
+                switches: switches,
+                deviceId: 'TEST_DEV_1',
+                onReorder: (_) {},
+                onEdit: (_) {},
+                onDelete: (_) {},
+                onToggleFavorite: (_) {},
+                onAdd: () {},
+                onResetDefaults: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Manage Switches'), findsOneWidget);
+        expect(find.text('Ceiling Fan'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
       'AddEditSwitchSheet validates inputs and saves switch with preset',
       (tester) async {
         ApplianceSwitch? savedSwitch;

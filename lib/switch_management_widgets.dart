@@ -102,27 +102,32 @@ class _ApplianceIconPickerDialogState extends State<ApplianceIconPickerDialog> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Select Appliance Icon',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: _LocalPalette.ink,
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Select Appliance Icon',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: _LocalPalette.ink,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'Choose an icon for your switch',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: _LocalPalette.inkSoft,
+                        Text(
+                          'Choose an icon for your switch',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: _LocalPalette.inkSoft,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  const Spacer(),
                   IconButton(
                     icon: const Icon(Icons.close_rounded),
                     constraints: const BoxConstraints.tightFor(
@@ -206,105 +211,121 @@ class _ApplianceIconPickerDialogState extends State<ApplianceIconPickerDialog> {
             const Divider(height: 1),
             // Icons Grid
             Expanded(
-              child: GridView.builder(
-                controller: scrollController,
-                padding: const EdgeInsets.all(16),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 0.85,
-                ),
-                itemCount: _filteredIcons.length,
-                itemBuilder: (context, index) {
-                  final item = _filteredIcons[index];
-                  final isSelected = item.key == _selectedKey;
-                  return InkWell(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _selectedKey = item.key);
-                      Navigator.of(context).pop(item.key);
-                    },
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? const Color(0xFFEAF3FF)
-                            : Colors.white,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final textScaler = MediaQuery.textScalerOf(context);
+                  // Each tile holds a 44px icon plus a two-line label. Size the
+                  // tile from the actual text scale so larger device fonts do
+                  // not overflow the fixed grid extent.
+                  final labelHeight = textScaler.scale(10.5) * 1.1 * 2;
+                  final tileExtent = (8 + 44 + 6 + labelHeight + 8 + 4)
+                      .clamp(96.0, 220.0)
+                      .toDouble();
+                  final crossAxisCount = (constraints.maxWidth / 86)
+                      .floor()
+                      .clamp(3, 6)
+                      .toInt();
+                  return GridView.builder(
+                    controller: scrollController,
+                    padding: const EdgeInsets.all(16),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: crossAxisCount,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      mainAxisExtent: tileExtent,
+                    ),
+                    itemCount: _filteredIcons.length,
+                    itemBuilder: (context, index) {
+                      final item = _filteredIcons[index];
+                      final isSelected = item.key == _selectedKey;
+                      return InkWell(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _selectedKey = item.key);
+                          Navigator.of(context).pop(item.key);
+                        },
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isSelected
-                              ? _LocalPalette.primary
-                              : _LocalPalette.cardBorder,
-                          width: isSelected ? 2 : 1,
-                        ),
-                        boxShadow: isSelected
-                            ? [
-                                BoxShadow(
-                                  color: _LocalPalette.primary.withValues(
-                                    alpha: 0.2,
-                                  ),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ]
-                            : null,
-                      ),
-                      padding: const EdgeInsets.all(8),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: isSelected
-                                  ? const LinearGradient(
-                                      colors: [
-                                        _LocalPalette.primary,
-                                        _LocalPalette.primaryLight,
-                                      ],
-                                    )
-                                  : LinearGradient(
-                                      colors: [
-                                        _LocalPalette.primary.withValues(
-                                          alpha: 0.08,
-                                        ),
-                                        _LocalPalette.primary.withValues(
-                                          alpha: 0.04,
-                                        ),
-                                      ],
-                                    ),
-                            ),
-                            child: Icon(
-                              item.icon,
-                              color: isSelected
-                                  ? Colors.white
-                                  : _LocalPalette.primary,
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            item.label,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: isSelected
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? const Color(0xFFEAF3FF)
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
                               color: isSelected
                                   ? _LocalPalette.primary
-                                  : _LocalPalette.ink,
-                              height: 1.1,
+                                  : _LocalPalette.cardBorder,
+                              width: isSelected ? 2 : 1,
                             ),
+                            boxShadow: isSelected
+                                ? [
+                                    BoxShadow(
+                                      color: _LocalPalette.primary.withValues(
+                                        alpha: 0.2,
+                                      ),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ]
+                                : null,
                           ),
-                        ],
-                      ),
-                    ),
+                          padding: const EdgeInsets.all(8),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: isSelected
+                                      ? const LinearGradient(
+                                          colors: [
+                                            _LocalPalette.primary,
+                                            _LocalPalette.primaryLight,
+                                          ],
+                                        )
+                                      : LinearGradient(
+                                          colors: [
+                                            _LocalPalette.primary.withValues(
+                                              alpha: 0.08,
+                                            ),
+                                            _LocalPalette.primary.withValues(
+                                              alpha: 0.04,
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                                child: Icon(
+                                  item.icon,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : _LocalPalette.primary,
+                                  size: 24,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                item.label,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  color: isSelected
+                                      ? _LocalPalette.primary
+                                      : _LocalPalette.ink,
+                                  height: 1.1,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   );
                 },
               ),
@@ -472,15 +493,18 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  _isEditing ? 'Edit Switch' : 'Add New Switch',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: _LocalPalette.ink,
+                Expanded(
+                  child: Text(
+                    _isEditing ? 'Edit Switch' : 'Add New Switch',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: _LocalPalette.ink,
+                    ),
                   ),
                 ),
-                const Spacer(),
                 IconButton(
                   icon: const Icon(Icons.close_rounded),
                   constraints: const BoxConstraints.tightFor(
@@ -496,12 +520,16 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
             // Quick Preset Selector
             Row(
               children: [
-                const Text(
-                  'Quick Appliance Presets',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: _LocalPalette.ink,
+                const Flexible(
+                  child: Text(
+                    'Quick Appliance Presets',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _LocalPalette.ink,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -615,6 +643,8 @@ class _AddEditSwitchSheetState extends State<AddEditSwitchSheet> {
                         ),
                         Text(
                           currentLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -1036,27 +1066,33 @@ class _ManageSwitchesSheetState extends State<ManageSwitchesSheet> {
                 ),
               ),
               const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Manage Switches',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: _LocalPalette.ink,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Manage Switches',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: _LocalPalette.ink,
+                      ),
                     ),
-                  ),
-                  Text(
-                    '${widget.switches.length} switches configured',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: _LocalPalette.inkSoft,
+                    Text(
+                      '${widget.switches.length} switches configured',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: _LocalPalette.inkSoft,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               TextButton.icon(
                 onPressed: widget.onAdd,
                 icon: const Icon(Icons.add_rounded, size: 18),
